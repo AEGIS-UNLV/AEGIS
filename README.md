@@ -40,6 +40,17 @@ Our system is designed for small and midsized businesses with sensitive assets a
 
 > Who is moving, what is moving, and where are they allowed to go?
 
+## AEGIS in Action
+
+<div align="center">
+
+<img src="aegis-simulator.jpg" alt="AEGIS Multi-Badge Dashboard Simulation" width="100%">
+
+*Multi-badge simulation demonstrating authorized, warning and restricted-zone events simultaneously.*
+
+</div>
+
+
 ## Key Features
 
 | Feature | Description |
