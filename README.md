@@ -66,6 +66,17 @@ Our system is designed for small and midsized businesses with sensitive assets a
 
 ## How AEGIS Works
 
+
+<div align="center">
+
+<img src="aegis-system-architecture.jpg" alt="AEGIS System Architecture" width="100%">
+
+*System architecture illustrating the flow of information from BLE badges to the monitoring dashboard.*
+
+</div>
+
+
+
 1. **BLE Badges** transmit wireless identification signals.
 2. **ESP32 Monitoring Nodes** detect signals and measure received signal strength (RSSI).
 3. **Raspberry Pi Hub** processes signal measurements, estimates badge locations and evaluates zone permissions.
