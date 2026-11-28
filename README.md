@@ -94,6 +94,17 @@ Warning events provide early awareness, while restricted-zone events trigger cri
 
 Custom 3D-printed enclosures house the prototype hardware.
 
+
+<div align="center">
+
+<img src="aegis-prototype-hardware.jpg" alt="AEGIS Prototype Hardware and Custom 3D-Printed Enclosures" width="100%">
+
+*Physical prototype components housed in custom 3D-printed enclosures.*
+
+</div>
+
+
+
 ## Prototype Testing & Results
 
 <div align="center">
