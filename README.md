@@ -51,6 +51,14 @@ Our system is designed for small and midsized businesses with sensitive assets a
 </div>
 
 
+### Watch Our System Demonstration
+
+[![Watch the AEGIS Demonstration](https://img.youtube.com/vi/ucgoZpOnp2o/maxresdefault.jpg)](https://youtu.be/ucgoZpOnp2o)
+
+▶️ **[Watch the Full AEGIS Demonstration on YouTube](https://youtu.be/ucgoZpOnp2o)** | 3:06
+
+See multi-badge tracking, physical prototype testing, real-time security alerts and customizable badge management in action.
+
 ## Key Features
 
 | Feature | Description |
