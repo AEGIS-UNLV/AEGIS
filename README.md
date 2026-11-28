@@ -5,19 +5,139 @@
 
 # AEGIS
 
+**Advanced Encryption & Geofencing Intelligence System**
+
 ### Real-Time Location Tracking & Intelligent Zone-Based Security
 
-**UNLV | Electrical Engineering Senior Design**
+*Your Security. Your Rules. Our Technology.*
 
-</div>
+University of Nevada, Las Vegas  
+Electrical & Computer Engineering | Senior Design | Fall 2026
 
 ---
 
+![BLE](https://img.shields.io/badge/Bluetooth-Low_Energy-0082FC)
+![ESP32](https://img.shields.io/badge/Hardware-ESP32-E7352C)
+![Raspberry Pi](https://img.shields.io/badge/Hub-Raspberry_Pi-A22846)
+![Python](https://img.shields.io/badge/Backend-Python-3776AB)
+![Status](https://img.shields.io/badge/Status-Working_Prototype-2E8B57)
+
+</div>
+
 ## About AEGIS
 
-AEGIS is a Bluetooth Low Energy (BLE) real-time location and security monitoring system designed for environments where personnel safety, equipment tracking, and access control are essential.
+**Authorized access does not mean unrestricted movement.**
 
-Using wireless badges, ESP32 monitoring nodes, and a Raspberry Pi processing hub, AEGIS tracks movement across designated zones and identifies unauthorized access.
+AEGIS is a customizable security monitoring system that tracks people and equipment within virtual security zones using Bluetooth Low Energy (BLE) technology.
 
-A live dashboard displays location information and security alerts, helping operators monitor activity and respond to potential security incidents.
-  # AEGIS
+Unlike conventional access control systems that primarily monitor entry points, AEGIS provides ongoing visibility into the movement of registered personnel and assets within a facility.
+
+Our system is designed for small and midsized businesses with sensitive assets and controlled-access workspaces, including:
+
+- Independent testing laboratories
+- Research and development facilities
+- Government contractors
+
+> Who is moving, what is moving, and where are they allowed to go?
+
+## Key Features
+
+| Feature | Description |
+| --- | --- |
+| Real-Time Location Tracking | Monitors estimated badge locations across designated security zones |
+| Virtual Geofencing | Establishes security boundaries without requiring physical barriers |
+| Individual Zone Permissions | Customizes access permissions for personnel, visitors and equipment |
+| Intelligent Security Alerts | Identifies warning and restricted-zone events |
+| Live Dashboard | Displays badge locations, security status and recent activity |
+| Remote Notifications | Delivers security alerts through Discord integration |
+| Camera Integration | Captures images in response to critical security events |
+| Badge Management | Allows administrators to add badges and modify zone permissions |
+
+## How AEGIS Works
+
+1. **BLE Badges** transmit wireless identification signals.
+2. **ESP32 Monitoring Nodes** detect signals and measure received signal strength (RSSI).
+3. **Raspberry Pi Hub** processes signal measurements, estimates badge locations and evaluates zone permissions.
+4. **AEGIS Dashboard** displays estimated locations and security events in real time.
+
+## Zone Permissions & Security Levels
+
+Each badge has its own configurable permissions, allowing different security rules within the same physical space.
+
+| Status | Permission | Example |
+| --- | --- | --- |
+| 🟢 Green | Authorized | An engineer enters an approved research laboratory |
+| 🟡 Yellow | Warning | Testing equipment moves outside its assigned laboratory |
+| 🔴 Red | Restricted | A visiting contractor enters a confidential prototype area |
+
+Warning events provide early awareness, while restricted-zone events trigger critical security alerts.
+
+## Prototype Hardware
+
+| Component | Quantity | Function |
+| --- | ---: | --- |
+| Adafruit Feather nRF52840 | 3 | BLE identification badges |
+| ESP32 DevKit V1 | 4 | Distributed BLE monitoring nodes |
+| Raspberry Pi 4 | 1 | Central processing hub |
+| Camera | 1 | Security event image capture |
+
+Custom 3D-printed enclosures house the prototype hardware.
+
+## Prototype Testing & Results
+
+The physical prototype was tested using four distributed monitoring nodes and nine virtual security zones.
+
+Testing demonstrated:
+
+- Communication between all four ESP32 nodes and the central hub
+- BLE badge detection and zone-level location estimation
+- Generation of warning and critical security alerts
+- Dashboard updates and Discord notifications
+
+AEGIS uses RSSI-based location estimation and is designed for zone-level monitoring rather than precision positioning.
+
+## Business Model
+
+AEGIS is designed around a proposed installation and subscription-based service model.
+
+**Initial Installation**
+- Hardware deployment
+- System calibration
+- Initial security zone configuration
+
+**Monthly Subscription**
+- Customizable security dashboard
+- Badge and permission management
+- Software updates and maintenance
+- Ongoing technical support
+
+The system is designed to accommodate additional badges, monitoring nodes and security zones as customer needs evolve.
+
+## Meet the AEGIS Team
+
+| Team Member | Discipline |
+| --- | --- |
+| Madison Serrano | Computer Engineering |
+| Tony Lopez | Electrical Engineering |
+| Patricia Marinelli | Electrical Engineering |
+
+### Acknowledgments
+
+**Faculty Advisor:** Dr. Grzegorz Chmaj
+
+**Senior Design Instructors:** Hassan Adam and Dr. Ming Zhu
+
+Department of Electrical and Computer Engineering  
+University of Nevada, Las Vegas
+
+---
+
+<div align="center">
+
+**AEGIS**
+
+*Your Security. Your Rules. Our Technology.*
+
+UNLV Senior Design | Fall 2026
+
+</div>
