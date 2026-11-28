@@ -96,6 +96,16 @@ Custom 3D-printed enclosures house the prototype hardware.
 
 ## Prototype Testing & Results
 
+<div align="center">
+
+<img src="aegis-live-dashboard.jpg" alt="AEGIS Live Physical Prototype Dashboard" width="100%">
+
+*Live physical prototype testing with all four ESP32 monitoring nodes online, an active equipment badge, and recorded warning and critical security events.*
+
+</div>
+
+
+
 The physical prototype was tested using four distributed monitoring nodes and nine virtual security zones.
 
 Testing demonstrated:
