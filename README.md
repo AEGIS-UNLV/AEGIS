@@ -59,6 +59,16 @@ Our system is designed for small and midsized businesses with sensitive assets a
 
 See multi-badge tracking, physical prototype testing, real-time security alerts and customizable badge management in action.
 
+
+## Project Resources
+
+| Resource | Description |
+| --- | --- |
+| [Final Presentation](AEGIS-Final-Presentation.pdf) | System design, prototype testing and business model |
+| [Senior Design Poster](AEGIS-Senior-Design-Poster.pdf) | Comprehensive project overview |
+| [System Demonstration](https://youtu.be/ucgoZpOnp2o) | Video demonstration of AEGIS capabilities |
+
+
 ## Key Features
 
 | Feature | Description |
