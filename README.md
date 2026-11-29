@@ -22,7 +22,14 @@
   <img src="https://img.shields.io/badge/Status-Working_Prototype-2E8B57" alt="Status">
 </div>
 
-
+<div align="center">
+  <h2>Experience AEGIS</h2>
+  <a href="https://aegis-unlv.github.io/AEGIS/aegis-simulator.html">
+    <img src="https://img.shields.io/badge/▶_Launch-Interactive_Simulator-008F83?style=for-the-badge" alt="Launch Interactive Simulator">
+  </a>
+  <p>Explore badge tracking, customize zone permissions, and experience security alerts in an interactive simulated environment.</p>
+  <p><em>No hardware or installation required.</em></p>
+</div>
 
 ## About AEGIS
 
