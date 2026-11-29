@@ -53,7 +53,7 @@ Our system is designed for small and midsized businesses with sensitive assets a
 
 <img src="aegis-simulator.jpg" alt="AEGIS Multi-Badge Dashboard Simulation" width="100%">
 
-*Multi-badge simulation demonstrating authorized, warning and restricted-zone events simultaneously.*
+<p><em>Multi-badge simulation demonstrating authorized, warning and restricted-zone events simultaneously.</em></p>
 
 </div>
 
@@ -98,7 +98,7 @@ See multi-badge tracking, physical prototype testing, real-time security alerts 
 
 <img src="aegis-system-architecture.jpg" alt="AEGIS System Architecture" width="100%">
 
-*System architecture illustrating the flow of information from BLE badges to the monitoring dashboard.*
+<p><em>AEGIS system architecture showing communication between BLE badges, ESP32 monitoring nodes, the Raspberry Pi hub, and the monitoring dashboard.</em></p>
 
 </div>
 
@@ -137,8 +137,7 @@ Custom 3D-printed enclosures house the prototype hardware.
 
 <img src="aegis-prototype-hardware.jpg" alt="AEGIS Prototype Hardware and Custom 3D-Printed Enclosures" width="100%">
 
-*Physical prototype components housed in custom 3D-printed enclosures.*
-
+<p><em>Physical prototype components housed in custom 3D-printed enclosures.</em></p>
 </div>
 
 
@@ -149,7 +148,7 @@ Custom 3D-printed enclosures house the prototype hardware.
 
 <img src="aegis-live-dashboard.jpg" alt="AEGIS Live Physical Prototype Dashboard" width="100%">
 
-*Live physical prototype testing with all four ESP32 monitoring nodes online, an active equipment badge, and recorded warning and critical security events.*
+<p><em>Live physical prototype testing with all four ESP32 monitoring nodes online, an active equipment badge, and recorded warning and critical security events.</em></p>
 
 </div>
 
