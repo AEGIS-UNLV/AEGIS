@@ -184,11 +184,11 @@ The system is designed to accommodate additional badges, monitoring nodes and se
 
 ## Meet the AEGIS Team
 
-| Team Member | Discipline |
-| --- | --- |
-| Madison Serrano | Computer Engineering |
-| Tony Lopez | Electrical Engineering |
-| Patricia Marinelli | Electrical Engineering |
+| Team Member | Discipline | LinkedIn |
+|---|---|---|
+| Madison Serrano | Computer Engineering | [View Profile](https://www.linkedin.com/in/madison-serrano-95b0b81b9/) |
+| Tony Lopez | Electrical Engineering | [View Profile](https://www.linkedin.com/in/tony-l-707a19145/) |
+| Patricia Marinelli | Electrical Engineering | [View Profile](https://www.linkedin.com/in/patricia-marinelli-b035a2315/) |
 
 ### Acknowledgments
 
@@ -205,4 +205,7 @@ University of Nevada, Las Vegas
 <div align="center">
   <img src="aegis-emblem.png" alt="AEGIS Emblem" width="200">
   <p><strong>Your Security. Your Rules. Our Technology.</strong></p>
+  <a href="https://www.linkedin.com/company/aegis-unlv/">
+    <img src="https://img.shields.io/badge/Follow_AEGIS-LinkedIn-0A66C2?style=for-the-badge&amp;logo=linkedin&amp;logoColor=white" alt="Follow AEGIS on LinkedIn">
+  </a>
 </div>
