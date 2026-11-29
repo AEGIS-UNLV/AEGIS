@@ -200,14 +200,10 @@ The system is designed to accommodate additional badges, monitoring nodes and se
 Department of Electrical and Computer Engineering  
 University of Nevada, Las Vegas
 
----
+
+<hr>
 
 <div align="center">
-
-**AEGIS**
-
-*Your Security. Your Rules. Our Technology.*
-
-UNLV Senior Design | Fall 2026
-
+  <img src="aegis-emblem.png" alt="AEGIS Emblem" width="200">
+  <p><strong>Your Security. Your Rules. Our Technology.</strong></p>
 </div>
