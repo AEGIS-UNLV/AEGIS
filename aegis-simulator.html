@@ -468,16 +468,28 @@ main{padding:20px 24px 28px;max-width:1800px;margin:0 auto}
    solid shape with dark outline + pulsing glow, gold-bordered name label.
    Movement stays slow (1.65 s) so judges can follow each zone transition. */
 .tracker{width:42px;height:42px;border:3px solid #061521;z-index:4;
-  transition:left 1.65s ease-in-out,top 1.65s ease-in-out,opacity .25s}
+  left:50%;top:50%;transition:opacity .25s}
 .tracker.visitor{clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0}
 .tracker.equipment{border-radius:6px}
 .tracker::after{display:none}
 .live-tracker-label{position:absolute;z-index:5;pointer-events:none;transform:translate(-50%,-100%);
+  left:50%;top:calc(50% - 24px);
   font:700 18px 'JetBrains Mono',monospace;color:#fff;background:#0A1B30F5;border:2px solid #E9C36B;
-  border-radius:6px;padding:3px 9px;white-space:nowrap;
-  transition:left 1.65s ease-in-out,top 1.65s ease-in-out,opacity .25s}
+  border-radius:6px;padding:3px 9px;white-space:nowrap}
 .live-tracker-label[hidden]{display:none}
-@media(prefers-reduced-motion:reduce){.tracker,.live-tracker-label{transition:none}}
+/* MOVEMENT (trail fix): each badge's marker and name label live inside one
+   .badge-mover, which is moved ONLY with a transform transition. Safari runs
+   transform transitions on its compositor, so the badge is painted once and
+   slid across the map as a finished picture: no per-frame layout, no
+   per-frame repaint, and therefore no stale pixels left behind. Previously the
+   marker and label were moved by transitioning left/top, which re-lays out and
+   repaints every frame; that is the path that leaves trails in Safari.
+   The box is a fixed size (centred on the badge position) that encloses the
+   marker, its glow and its label, so the layer never has to resize mid-move. */
+.badge-mover{position:absolute;left:0;top:0;width:180px;height:140px;margin:-70px 0 0 -90px;
+  z-index:4;pointer-events:none;transition:transform 1.65s ease-in-out;will-change:transform}
+.badge-mover .tracker{pointer-events:auto}
+@media(prefers-reduced-motion:reduce){.tracker,.live-tracker-label,.badge-mover{transition:none}}
 
 /* Configurable simulated access policies */
 .access-config{background:#0A1B30;border:1px solid #39718A;border-radius:12px;margin:0 0 14px;padding:15px}
@@ -611,6 +623,9 @@ main{padding:20px 24px 28px;max-width:1800px;margin:0 auto}
   .grid-wrap{width:min(100%, calc(100vh - 372px))}
 }
 
+/* Keep the equipment marker on a single composited layer during movement.
+   Avoid animated shadows, which can leave repaint artifacts in Safari. */
+.tracker.equipment{animation:none;box-shadow:none;}
 </style>
 </head>
 <body>
@@ -904,6 +919,10 @@ const grid = $('grid'), details = $('details'), eventsEl = $('events');
 const trackLayer = $('trackLayer');
 const nodeLayer = $('nodeLayer'), rangeLayer = $('rangeLayer');
 const markers = new Map();
+// One .badge-mover per badge holds its marker and name label (see CSS note).
+const movers = new Map();
+// Must match the .badge-mover transition duration in the CSS (1.65s).
+const MOVE_MS = 1650;
 // Hold badge color until the position transition completes.
 const visualBadgeStates = new Map();
 const visualBadgeTimers = new Map();
@@ -911,6 +930,9 @@ const visualBadgeTimers = new Map();
 const occupancyZones = new Map();
 const occupancyTimers = new Map();
 function clearOccupancyTimers(){occupancyTimers.forEach(clearTimeout);occupancyTimers.clear();occupancyZones.clear();}
+function clearOccupancyTimersFor(id){
+  [id, id+':leave'].forEach(k=>{ if(occupancyTimers.has(k)){ clearTimeout(occupancyTimers.get(k)); occupancyTimers.delete(k); } });
+}
 function clearVisualBadgeTimers(){visualBadgeTimers.forEach(clearTimeout);visualBadgeTimers.clear();visualBadgeStates.clear();clearOccupancyTimers();}
 const trails = new Map();
 const DOT = {green:'#3FE0C5', yellow:'#F0B94D', red:'#F0654D', unknown:'#66748C'};
@@ -1132,7 +1154,7 @@ function renderStats(){
 // Same plain-language wording as the live dashboard.
 function eventWord(e){
   const z=String(e.zone||'').toUpperCase();
-  if(e.event === 'security') return `${String(e.level||'').toUpperCase()} alert in ${z}`;
+  if(e.event === 'security') return `${({red:'CRITICAL',yellow:'WARNING'})[String(e.level||'').toLowerCase()] || String(e.level||'').toUpperCase()} alert in ${z}`;
   if(e.event === 'exit') return `left the area from ${z}`;
   return `entered ${z}`;
 }
@@ -1173,18 +1195,53 @@ function displayPosition(t){
 }
 
 function labelId(name){ return 'live-label-'+String(name).replace(/[^a-zA-Z0-9_-]/g,''); }
-function badgeLabelEl(name){
-  let l=document.getElementById(labelId(name));
-  if(!l){ l=document.createElement('div'); l.className='live-tracker-label'; l.id=labelId(name); trackLayer.appendChild(l); }
-  return l;
+
+// Put a badge's mover at a normalised map position (0..1). The position is
+// applied as a pixel translate3d, which the browser animates on the compositor.
+// animate=false jumps straight there (first appearance, re-appearance, resize).
+function placeMover(mover, p, animate){
+  mover.dataset.nx = p.x; mover.dataset.ny = p.y;
+  const w = trackLayer.clientWidth, h = trackLayer.clientHeight;
+  if(!w || !h){ mover.dataset.pos = ''; return; }   // map hidden (another view); resize observer places it later
+  // Whole pixels keep the label text crisp in Safari when the badge comes to rest.
+  const tf = `translate3d(${Math.round(p.x*w)}px,${Math.round(p.y*h)}px,0)`;
+  if(mover.dataset.pos === tf) return;                // unchanged: never restart a running move
+  if(animate && mover.dataset.pos){
+    mover.style.transform = tf;
+  }else{
+    mover.style.transition = 'none';
+    mover.style.transform = tf;
+    void mover.offsetWidth;                           // commit the jump before re-enabling the transition
+    mover.style.transition = '';
+  }
+  mover.dataset.pos = tf;
 }
+// Keep badges on their zones if the map changes size (window resize, layout
+// breakpoint, or returning from another view). Snaps without animating.
+if('ResizeObserver' in window){
+  new ResizeObserver(()=>{
+    movers.forEach(m=>{
+      if(m.dataset.nx === undefined) return;
+      m.dataset.pos = '';
+      placeMover(m, {x:Number(m.dataset.nx), y:Number(m.dataset.ny)}, false);
+    });
+  }).observe(trackLayer);
+}
+function removeAllBadgeElements(){
+  movers.forEach(m=>m.remove()); movers.clear(); markers.clear();
+  trackLayer.querySelectorAll('.badge-mover,.tracker,.live-tracker-label').forEach(el=>el.remove());
+}
+
 function renderTrackers(){
   const tags = STATE.tags || [];
   const seen = new Set();
   tags.forEach(t=>{
     seen.add(t.name);
     let el = markers.get(t.name);
+    let mover = movers.get(t.name);
     if(!el){
+      mover = document.createElement('div');
+      mover.className = 'badge-mover';
       el = document.createElement('div');
       el.className = 'tracker gone';
       el.dataset.name = badgeLabel(t.name);
@@ -1193,9 +1250,14 @@ function renderTrackers(){
         markers.forEach((m,n)=>m.classList.toggle('focus', n===focusTag));
         renderRings();
       });
-      trackLayer.appendChild(el);
+      const lbl = document.createElement('div');
+      lbl.className = 'live-tracker-label'; lbl.id = labelId(t.name); lbl.hidden = true;
+      mover.append(el, lbl);
+      trackLayer.appendChild(mover);
       markers.set(t.name, el);
+      movers.set(t.name, mover);
     }
+    const label = mover.querySelector('.live-tracker-label');
     const nextColor = threatColor(badgeType(t), t.zone);
     const prior = visualBadgeStates.get(t.name);
     if(!prior){
@@ -1213,7 +1275,7 @@ function renderTrackers(){
         const marker=markers.get(t.name);
         if(marker){marker.style.background=newColor;marker.style.setProperty('--badge-color',newColor);marker.style.setProperty('--glow',newColor);}
         renderRings();
-      },1750));
+      },MOVE_MS+100));
       // Record the destination to avoid rescheduling during intermediate renders.
       visualBadgeStates.set(t.name,{zone:t.zone,color:prior.color});
     }
@@ -1224,23 +1286,23 @@ function renderTrackers(){
     el.style.background = color;
     el.style.setProperty('--badge-color', color);
     el.style.setProperty('--glow', color);
-    if(t.zone === 'outside'){
-      el.classList.add('gone');
-    } else if(STATE.calibration?.calibrated === true && displayPosition(t)){
-      const p = displayPosition(t);
-      el.style.left = (p.x*100)+'%';
-      el.style.top  = (p.y*100)+'%';
+    const p = (t.zone !== 'outside' && STATE.calibration?.calibrated === true) ? displayPosition(t) : null;
+    if(p){
+      // Animate only if the badge is already on screen; otherwise appear in place.
+      placeMover(mover, p, mover.dataset.visible === '1');
+      mover.dataset.visible = '1';
       el.title = `${badgeLabel(t.name)}: ${String(t.zone).toUpperCase()} (${getThreatLevel(badgeType(t), t.zone)}). Simulated position.`;
-      const label=badgeLabelEl(t.name);
-      label.textContent=badgeLabel(t.name);label.style.left=(p.x*100)+'%';label.style.top='calc('+(p.y*100)+'% - 24px)';label.hidden=false;
-      pushTrail(t.name, p.x, p.y);
+      label.textContent = badgeLabel(t.name);
+      label.hidden = false;
+      // Public simulator: no historical or future-position trail dots.
       requestAnimationFrame(()=>el.classList.remove('gone'));
     } else {
       el.classList.add('gone');
+      label.hidden = true;
+      mover.dataset.visible = '0';
     }
-    if(t.zone === 'outside'){ const l=document.getElementById(labelId(t.name)); if(l) l.hidden=true; }
   });
-  markers.forEach((el,name)=>{ if(!seen.has(name)){ el.remove(); markers.delete(name); const l=document.getElementById(labelId(name)); if(l) l.remove(); } });
+  markers.forEach((el,name)=>{ if(!seen.has(name)){ movers.get(name)?.remove(); movers.delete(name); markers.delete(name); } });
 }
 
 /* ------------------------------------------------------------------
@@ -1329,11 +1391,6 @@ function renderRings(){
     if(t.zone==='outside' || !displayPosition(t)) return;
     const p = displayPosition(t);
     const color = visualBadgeStates.get(t.name)?.color || threatColor(badgeType(t), t.zone);
-    const tr = trails.get(t.name) || [];
-    tr.forEach((p,i)=>{
-      svg += `<circle cx="${p[0]*100}" cy="${p[1]*100}" r="0.8"
-        fill="${color}" fill-opacity="${0.05 + 0.25*(i/tr.length)}"/>`;
-    });
     if(typeof t.err === 'number' && !p.constrained){
       svg += `<ellipse cx="${p.x*100}" cy="${p.y*100}"
         rx="${t.err/w*100}" ry="${t.err/h*100}"
@@ -1433,7 +1490,7 @@ function resetToWaiting(){
   $('alertBadge').style.display='none';
   $('lastEvent').textContent='No events yet';
   trails.clear();
-  markers.forEach(el=>el.remove()); markers.clear();
+  removeAllBadgeElements();
 }
 
 /* Standalone competition simulator. No WebSocket, network or hardware calls. */
@@ -1451,12 +1508,25 @@ function demoState(){
 function setBadge(id,zone){
  const type=DEMO_TYPES[DEMO_IDS.indexOf(id)];
  const previous=occupancyZones.get(id);
- if(occupancyTimers.has(id)){clearTimeout(occupancyTimers.get(id));occupancyTimers.delete(id);}
+ clearOccupancyTimersFor(id);
  if(!previous || previous===zone || zone==='outside'){
   occupancyZones.set(id,zone);
  }else{
-  // Match the 1.65 s marker animation, allowing a little margin.
   const destination=zone;
+  // Departure: clear the departure cell's chip and count the moment the marker's
+  // centre crosses out of that cell. Every scenario step moves to an adjacent
+  // cell (centre to centre) with a symmetric ease-in-out, so the crossing is
+  // exactly halfway through the move. Before this, the departure chip (a small
+  // copy of the badge in the same colour and shape, sitting in the badge's path)
+  // stayed for the whole move and was uncovered behind the badge as a trail.
+  occupancyTimers.set(id+':leave',setTimeout(()=>{
+   occupancyTimers.delete(id+':leave');
+   if(!STATE?.tags?.some(t=>t.name===id && t.zone===destination))return;
+   occupancyZones.set(id,'transit');   // between cells: counted in neither
+   renderGrid();
+   if(activeZone)renderDetails();
+  },MOVE_MS/2));
+  // Arrival: unchanged. The destination shows the badge once the move finishes.
   occupancyTimers.set(id,setTimeout(()=>{
    occupancyTimers.delete(id);
    if(!STATE?.tags?.some(t=>t.name===id && t.zone===destination))return;
@@ -1557,7 +1627,7 @@ function resetScenario(keepAuto=false){
  stopDemoAlarm();
  clearVisualBadgeTimers();
  demoTimers.forEach(clearTimeout);demoTimers=[];STATE=demoState();activeZone=null;focusTag=null;
- $('demoAlert').hidden=true; trails.clear();markers.forEach(m=>m.remove());markers.clear();trackLayer.querySelectorAll('.live-tracker-label').forEach(l=>l.remove());
+ $('demoAlert').hidden=true; trails.clear();removeAllBadgeElements();
  $('calibrationPanel').style.display='none';renderAll();
  $('compHub').textContent='Simulated';$('compMonitoring').textContent='Demo mode';
  $('linkLabel').textContent='Offline simulation';$('subline').textContent='Competition simulator · synthetic data only';
