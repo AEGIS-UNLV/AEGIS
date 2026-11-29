@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AEGIS — Competition Scenario Simulator (Booth)</title>
+<!-- AEGIS dashboard: live data only. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Live AEGIS dashboard: displays hub data only. -->
+<!-- VISUAL DESIGN: Colors, spacing, cards, and the nine-zone map.
+     Changing CSS here affects appearance, not the Pi's badge-processing logic. -->
+<style>
+  :root{
+    --bg:#080D16;
+    --panel:#0F1826;
+    --panel-2:#131F30;
+    --border:#1C2C42;
+    --border-soft:#16233688;
+    --text:#E6ECF5;
+    --muted:#66748C;
+    --muted-2:#3E4C63;
+    --accent:#3FE0C5;
+    --accent-dim:#3FE0C522;
+    --warn:#F0B94D;
+    --crit:#F0654D;
+    --ok:#3FE0C5;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #0F2233 0%, transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    display:flex;
+    min-height:100vh;
+    font-size:14px;
+    padding-top:29px; /* room for the fixed connection-status strip */
+  }
+  ::selection{background:var(--accent-dim);}
+
+  /* ---- persistent, honest connection-state strip. 'demo' is visually
+     distinct (violet) from real 'live'/'down'/'connecting' states on
+     purpose, so the two are never confusable at a glance. ---- */
+  .conn-banner{
+    position:fixed;top:0;left:0;right:0;z-index:50;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11.5px;letter-spacing:0.05em;
+    text-align:center;padding:6px 10px;
+    border-bottom:1px solid var(--border);
+    background:#1a1200;color:var(--warn);
+    transition:background .2s,color .2s;
+  }
+  .conn-banner.live{background:#0a2420;color:var(--ok);border-bottom-color:#0d3a33;}
+  .conn-banner.down{background:#2a0f0a;color:var(--crit);border-bottom-color:#4a1a10;}
+
+  .sidebar{
+    width:230px;
+    background:var(--panel);
+    border-right:1px solid var(--border-soft);
+    display:flex;
+    flex-direction:column;
+    padding:22px 14px;
+    flex-shrink:0;
+  }
+  .brand{display:flex;align-items:center;gap:10px;padding:0 8px 26px 8px;}
+  .brand-mark{
+    width:34px;height:34px;border-radius:9px;
+    background:linear-gradient(135deg,var(--accent),#1C8F7C);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Space Grotesk',sans-serif;font-weight:700;color:#041512;
+    font-size:15px;box-shadow:0 0 18px var(--accent-dim);
+  }
+  .brand-name{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:16.5px;letter-spacing:0.02em;}
+  .brand-sub{font-size:10px;color:var(--muted);letter-spacing:0.14em;text-transform:uppercase;}
+  nav{display:flex;flex-direction:column;gap:2px;margin-top:6px;}
+  .nav-item{
+    display:flex;align-items:center;gap:11px;
+    padding:10px 12px;border-radius:9px;
+    color:var(--muted);text-decoration:none;
+    font-size:13.5px;font-weight:500;
+    cursor:pointer;transition:background .15s,color .15s;
+  }
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;opacity:.85;}
+  .nav-item:hover{background:var(--panel-2);color:var(--text);}
+  .nav-item.active{
+    background:linear-gradient(90deg,var(--accent-dim),transparent);
+    color:var(--text);
+    border-left:2px solid var(--accent);
+    padding-left:10px;
+  }
+  .sidebar-foot{margin-top:auto;padding-top:16px;border-top:1px solid var(--border-soft);}
+
+  .sys-pill{
+    display:flex;align-items:center;gap:8px;
+    font-size:11.5px;color:var(--muted);
+    padding:8px 10px;
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px var(--ok);}
+  .dot.off{background:var(--crit);box-shadow:0 0 6px var(--crit);}
+
+  main{flex:1;padding:26px 32px 40px;min-width:0;}
+  .topbar{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;gap:12px;}
+  .topbar-left{display:flex;align-items:center;gap:12px;}
+  h1{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:23px;letter-spacing:0.01em;}
+  .topbar-sub{color:var(--muted);font-size:12.5px;margin-top:4px;}
+  .topbar-right{display:flex;align-items:center;gap:16px;}
+  .icon-btn{
+    width:36px;height:36px;border-radius:9px;background:var(--panel);
+    border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+    color:var(--muted);cursor:pointer;position:relative;flex-shrink:0;
+  }
+  .icon-btn .badge{
+    position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;
+    background:var(--crit);border:2px solid var(--bg);
+  }
+  .profile{
+    display:flex;align-items:center;gap:9px;
+    background:var(--panel);border:1px solid var(--border);
+    padding:6px 12px 6px 6px;border-radius:10px;cursor:pointer;
+  }
+  .avatar{
+    width:26px;height:26px;border-radius:7px;
+    background:linear-gradient(135deg,#5B7CFA,#8F5BFA);
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:11px;
+    display:flex;align-items:center;justify-content:center;color:#fff;
+  }
+
+  .menu-btn{
+    display:none;
+    width:36px;height:36px;border-radius:9px;background:var(--panel);
+    border:1px solid var(--border);color:var(--text);
+    align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;
+  }
+  .sidebar-backdrop{
+    display:none;position:fixed;inset:0;background:#000a;z-index:39;
+  }
+  .sidebar-backdrop.show{display:block;}
+
+  .stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px;}
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border-soft);
+    border-radius:var(--radius);
+    padding:18px 20px;
+  }
+  .card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+  .card-title{font-size:13px;color:var(--muted);font-weight:500;}
+  .stat-main{display:flex;align-items:baseline;gap:6px;}
+  .stat-num{font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:600;}
+  .stat-of{color:var(--muted);font-size:13px;}
+  .card-foot{
+    display:flex;justify-content:space-between;font-size:11px;color:var(--muted-2);
+    margin-top:12px;padding-top:12px;border-top:1px solid var(--border-soft);
+  }
+  .alert-nums{display:flex;gap:18px;align-items:baseline;}
+  .alert-num{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:600;}
+  .tag-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
+  .tag{font-size:11px;padding:3px 9px;border-radius:6px;font-weight:500;}
+  .tag.crit{background:#F0654D22;color:var(--crit);}
+  .tag.warn{background:#F0B94D22;color:var(--warn);}
+  .status-ring{
+    width:70px;height:70px;border-radius:50%;
+    background:radial-gradient(circle,var(--accent-dim) 0%,transparent 70%);
+    display:flex;align-items:center;justify-content:center;margin:4px auto 6px;
+    position:relative;
+  }
+  .status-ring::before{
+    content:'';position:absolute;inset:0;border-radius:50%;
+    border:2px solid var(--accent);opacity:.35;
+  }
+  .status-ring .core{width:12px;height:12px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok);}
+  .status-label{text-align:center;font-size:13px;font-weight:600;color:var(--accent);margin-top:2px;}
+
+  .zone-panel{
+    background:var(--panel);
+    border:1px solid var(--border-soft);
+    border-radius:var(--radius);
+    padding:22px;
+    display:grid;
+    grid-template-columns:1fr 300px;
+    gap:22px;
+  }
+  .zone-panel-head{
+    grid-column:1/-1;
+    display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;
+    flex-wrap:wrap;gap:10px;
+    /* keep the legend clear of the refresh/minimise buttons in the corner */
+    padding-right:62px;
+  }
+  .zone-panel-title{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:600;}
+  .zone-panel-sub{font-size:11.5px;color:var(--muted);margin-top:3px;}
+  .legend{display:flex;gap:16px;font-size:11.5px;color:var(--muted);flex-wrap:wrap;}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .legend i{width:8px;height:8px;border-radius:2px;display:inline-block;}
+
+  .grid3x3{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    grid-template-rows:repeat(3,1fr);
+    gap:10px;
+    /* Set from the hub's room dimensions in renderMetricGrid(). Keeping the
+       map in the room's real proportions is what makes one metre the same
+       size horizontally and vertically — without it the metric grid would be
+       rectangles and the distance rings would be ellipses. */
+    aspect-ratio:1/1;
+    align-self:start;
+  }
+  .zone{
+    position:relative;
+    border:1px solid var(--border);
+    border-radius:10px;
+    background:linear-gradient(160deg,#0D1826,#0A121D);
+    padding:12px;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+    display:flex;flex-direction:column;justify-content:space-between;
+    overflow:hidden;
+  }
+  /* NOTE: the old decorative 14px checker that used to live here has been
+     removed. It was a fixed pixel size, so it meant nothing in metres and
+     competed visually with the real metric grid drawn by #metricLayer. */
+  .zone:hover{border-color:var(--muted-2);}
+  .zone.active-zone{
+    border-color:var(--accent);
+    background:linear-gradient(160deg,#0F2B27,#0A121D);
+    box-shadow:0 0 0 1px var(--accent-dim), 0 0 22px -4px #3FE0C555;
+  }
+  .zone-id{
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);
+    letter-spacing:0.06em;position:relative;z-index:1;
+  }
+  .zone-occupancy{display:flex;align-items:center;gap:6px;position:relative;z-index:1;}
+  .zone-count{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:600;}
+  .zone-count-label{font-size:10.5px;color:var(--muted);}
+  .zone-badges{display:flex;gap:4px;flex-wrap:wrap;position:relative;z-index:1;}
+  .badge-chip{width:9px;height:9px;border-radius:50%;}
+  .badge-chip.staff{border-radius:50%;}
+  .badge-chip.visitor{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);}
+  .badge-chip.equipment{border-radius:2px;}
+  .badge-chip.unknown{border-radius:50%;}
+  .zone.empty .zone-count{color:var(--muted-2);}
+  .zone-alert-ring{
+    position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;
+    background:var(--crit);box-shadow:0 0 8px var(--crit);z-index:1;
+    animation:pulse 1.6s infinite;
+  }
+  @keyframes pulse{
+    0%,100%{opacity:1;transform:scale(1);}
+    50%{opacity:.4;transform:scale(1.4);}
+  }
+
+  .details{
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:18px;
+    align-self:start;
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .details-head{display:flex;justify-content:space-between;align-items:center;}
+  .details-title{font-family:'Space Grotesk',sans-serif;font-size:14.5px;font-weight:600;}
+  .details-zone-tag{
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);
+    background:var(--accent-dim);padding:3px 8px;border-radius:6px;
+  }
+  .details-empty{
+    color:var(--muted);font-size:12.5px;line-height:1.6;
+    padding:20px 4px;text-align:center;
+  }
+  .badge-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 0;border-bottom:1px solid var(--border-soft);
+  }
+  .badge-row:last-child{border-bottom:none;}
+  .badge-row-left{display:flex;align-items:center;gap:10px;}
+  .badge-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0;}
+  .badge-dot.equipment{border-radius:2px;}
+  .badge-dot.visitor{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);}
+  .badge-name{font-size:13px;font-weight:500;}
+  .badge-type{font-size:10.5px;color:var(--muted);text-transform:capitalize;}
+  .badge-rssi{
+    font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--muted);
+    text-align:right;
+  }
+  .badge-rssi small{display:block;font-size:9.5px;color:var(--muted-2);}
+
+  .grid-wrap{position:relative;align-self:start;}
+  /* Metric grid: one line per metre of real room, drawn above the zone cells
+     but below the distance rings and the tags. z-index order in .grid-wrap is
+     zones (auto) -> metric 1 -> rings 2 -> tags 3 -> node chips 4. */
+  .metric-layer{position:absolute;inset:0;pointer-events:none;z-index:1;width:100%;height:100%;
+    color:var(--muted);}
+  .range-layer{position:absolute;inset:0;pointer-events:none;z-index:2;width:100%;height:100%;}
+  .track-layer{position:absolute;inset:0;pointer-events:none;z-index:3;}
+  .node-chip{
+    position:absolute;z-index:4;transform:translate(-50%,-50%);
+    display:flex;align-items:center;gap:5px;
+    font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);
+    background:var(--panel-2);border:1px solid var(--border);
+    padding:3px 8px;border-radius:7px;pointer-events:none;
+  }
+  .node-chip .nd{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 5px var(--ok);}
+  .node-chip.down{border-color:var(--crit);}
+  .node-chip.down .nd{background:var(--crit);box-shadow:0 0 5px var(--crit);}
+  .door-mark{
+    position:absolute;z-index:4;transform:translate(-50%,-50%);
+    font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--warn);
+    background:#080D16;border:1px solid var(--warn);border-bottom:none;
+    padding:2px 10px;border-radius:6px 6px 0 0;letter-spacing:0.08em;
+    pointer-events:none;
+  }
+  .room-caption{
+    grid-column:1/-1;font-family:'JetBrains Mono',monospace;font-size:10.5px;
+    color:var(--muted-2);margin-top:-10px;
+  }
+  .tracker{
+    position:absolute;width:14px;height:14px;border-radius:50%;
+    transform:translate(-50%,-50%);
+    transition:left .18s linear, top .18s linear, opacity .2s;
+    animation:trackerPulse 1.8s ease-in-out infinite;
+    pointer-events:auto;cursor:pointer;
+  }
+  .tracker.equipment{border-radius:2px;}
+  .tracker.visitor{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);}
+  .tracker.focus{outline:2px solid #fff9;outline-offset:4px;filter:brightness(1.35);}
+  .tracker::after{
+    content:attr(data-name);
+    position:absolute;top:-20px;left:50%;transform:translateX(-50%);
+    font-family:'JetBrains Mono',monospace;font-size:9.5px;white-space:nowrap;
+    color:var(--muted);background:#080D16CC;padding:1px 6px;border-radius:5px;
+  }
+  .tracker.gone{opacity:0;}
+  @keyframes trackerPulse{
+    0%,100%{box-shadow:0 0 6px 2px var(--glow), 0 0 18px 4px transparent;}
+    50%{box-shadow:0 0 10px 4px var(--glow), 0 0 26px 8px var(--glow);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .tracker{animation:none;transition:none;}
+  }
+
+  .events-panel{
+    background:var(--panel);
+    border:1px solid var(--border-soft);
+    border-radius:var(--radius);
+    padding:22px;
+    margin-top:20px;
+  }
+  .events-list{margin-top:10px;}
+  .event-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 0;border-bottom:1px solid var(--border-soft);
+    font-size:12.5px;gap:10px;flex-wrap:wrap;
+  }
+  .event-row:last-child{border-bottom:none;}
+  .event-kind{
+    font-family:'JetBrains Mono',monospace;font-size:10.5px;
+    padding:3px 8px;border-radius:6px;margin-right:10px;
+  }
+  .event-kind.exit{background:#F0654D22;color:var(--crit);}
+  .event-kind.entry{background:var(--accent-dim);color:var(--accent);}
+  .event-time{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted-2);}
+
+  /* ---- widget chrome: refresh / minimise controls on each major panel ---- */
+  .widget{position:relative;}
+  .widget.hidden{display:none;}
+  .widget-controls{
+    position:absolute;top:12px;right:12px;z-index:10;
+    display:flex;gap:4px;
+  }
+  .widget-btn{
+    width:26px;height:26px;border-radius:7px;
+    background:var(--panel-2);border:1px solid var(--border);
+    color:var(--muted-2);cursor:pointer;font-size:13px;line-height:1;
+    display:flex;align-items:center;justify-content:center;
+    padding:0;font-family:inherit;
+    transition:background .15s,color .15s,border-color .15s;
+  }
+  .widget-btn:hover{background:var(--border);color:var(--text);border-color:var(--muted-2);}
+  /* The stat row is four separate cards, so controls parked in the corner
+     would read as belonging to the fourth card rather than to the row they
+     actually hide. Lift them into the gap above the row instead. */
+  .stat-row > .widget-controls{top:-30px;right:2px;}
+
+  /* ---- sidebar tabs: one per minimised panel, click to bring it back ---- */
+  .widget-tabs{display:flex;flex-direction:column;gap:4px;}
+  .widget-tabs:not(:empty){margin-bottom:8px;}
+  .widget-tab{
+    display:flex;align-items:center;gap:8px;
+    padding:8px 10px;border-radius:9px;
+    background:var(--panel-2);border:1px solid var(--border);
+    color:var(--muted);cursor:pointer;font-size:12px;font-weight:500;
+    text-align:left;transition:background .15s,color .15s,border-color .15s;
+  }
+  .widget-tab:hover{background:var(--border);color:var(--text);border-color:var(--muted-2);}
+  .widget-tab::before{
+    content:'';width:6px;height:6px;border-radius:50%;flex-shrink:0;
+    background:var(--accent);box-shadow:0 0 6px var(--accent);
+  }
+
+  @media (max-width:980px){
+    .stat-row{grid-template-columns:repeat(2,1fr);}
+    .zone-panel{grid-template-columns:1fr;}
+  }
+  @media (max-width:640px){
+    .menu-btn{display:flex;}
+    .sidebar{
+      position:fixed;top:29px;bottom:0;left:0;z-index:40;
+      transform:translateX(-100%);
+      transition:transform .22s ease;
+      box-shadow:8px 0 24px #000a;
+    }
+    .sidebar.open{transform:translateX(0);}
+    main{padding:18px 14px 32px;}
+    .stat-row{grid-template-columns:1fr;}
+    h1{font-size:20px;}
+    .zone-panel, .events-panel{padding:16px;}
+    .topbar-right .profile span{display:none;}
+  }
+  .cal-button{padding:10px 14px;border:1px solid var(--accent);background:var(--panel-2);color:var(--text);border-radius:8px;cursor:pointer;font:inherit}
+  .cal-button:disabled{opacity:.45;cursor:not-allowed}
+  .cal-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px}
+  .cal-fields label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px}
+  .cal-fields input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:9px;border-radius:7px}
+
+/* Competition overview: presentation layer only; live hub calculations unchanged. */
+:root{--bg:#030711;--panel:#0A1B30;--panel-2:#102943;--border:#35647D;--border-soft:#245067;--muted:#A3BDCB;--muted-2:#8298A9;--accent:#48D7D6;--warn:#F0BD58;--crit:#F0654D}
+body{background:#030711;font-size:14px}
+.sidebar{width:185px;background:#061120;padding:22px 10px}
+.brand{padding:0 6px 25px}.brand-mark{background:transparent;border:2px solid #E9C36B;color:#E9C36B;font-size:24px;width:40px;height:42px}
+.brand-name{font-size:23px;font-weight:700}.brand-sub{font-size:8px;letter-spacing:0;line-height:1.25;max-width:110px}
+main{padding:20px 24px 28px;max-width:1800px;margin:0 auto}
+.topbar{margin-bottom:16px;align-items:center}.topbar h1{font-size:24px}.competition-heading{font-size:17px;font-weight:400;color:#B7D0DD}
+.competition-summary{display:grid;grid-template-columns:repeat(3,minmax(125px,1fr)) minmax(170px,1.2fr);gap:12px;margin-bottom:14px;align-items:stretch}
+.competition-count,.competition-live{border:1px solid #2C6074;background:#0C2036;border-radius:12px;padding:12px 15px;display:flex;align-items:center;gap:11px;box-shadow:inset 0 -3px 0 #1E6372}
+.competition-count .count-symbol{font-size:19px;color:#4DE1D6}.competition-count.visitor .count-symbol{color:#BDA2FF}.competition-count.equipment .count-symbol{color:#E9BD66}
+.competition-count span:not(.count-symbol){font-weight:600}.competition-count strong{margin-left:auto;font:700 29px 'Space Grotesk',sans-serif;color:#F5FAFF}
+.competition-live{justify-content:center;background:#07372F;color:#5AF1BA;border-color:#24765D;font-weight:600;font-size:12px;box-shadow:none}
+.competition-workspace{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(260px,.85fr);gap:14px;align-items:start}
+.zone-panel{grid-template-columns:minmax(0,1fr);gap:12px;padding:17px;background:#0A1B30;border:1px solid #39718A;min-width:0}
+.zone-panel-head{grid-column:1;display:block;padding-right:58px}.zone-panel-title{font-size:18px;color:#F0F8FF}.zone-panel-sub{color:#9EBCCC}
+.legend{margin-top:10px;gap:12px}.legend span{color:#BCD0DD}
+.grid-wrap{width:100%;min-width:0}.grid3x3{gap:0;border:2px solid #4CC6D1;border-radius:5px;overflow:hidden}
+.zone{border-radius:0;border:1px solid #357F91;background:#07182B;padding:10px;align-items:center;justify-content:flex-start;gap:8px}
+.zone-id{font:700 17px 'Space Grotesk',sans-serif;color:#E5F4FA;letter-spacing:.01em}
+.zone-occupancy{margin-top:auto;opacity:.8}.zone-count{font-size:16px}.zone-count-label{font-size:9px}.zone-badges{min-height:10px}
+.zone.active-zone{background:#10434B;border-color:#63E5DE}
+.competition-right{display:flex;flex-direction:column;gap:14px;min-width:0}
+.competition-panel{border:1px solid #2C6074;border-radius:13px;background:#0A1B30;padding:16px}
+.competition-panel-title{font:600 17px 'Space Grotesk',sans-serif;margin-bottom:12px;color:#EAF8FF}
+.competition-status-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid #21475C;font-size:12px}
+.competition-status-row strong{color:#53E5BA;font-size:11px;font-weight:600;text-align:right}
+.competition-activity{display:flex;flex-direction:column;gap:8px}.competition-activity-row{border-bottom:1px solid #21475C;padding:8px 0;display:flex;align-items:center;gap:10px;font-size:12px}
+.competition-activity-row:last-child{border:0}.competition-activity-icon{width:14px;height:14px;flex-shrink:0;background:var(--accent);border-radius:50%}
+.competition-activity-icon.visitor{clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0}.competition-activity-icon.equipment{border-radius:2px}
+.competition-activity-row small{color:#9AB6C7;margin-left:auto;white-space:nowrap}.competition-activity-row span:nth-child(2){flex:1}
+.competition-panel .details{padding:0;background:transparent;border:0}.competition-panel .details-title{display:none}
+.competition-diagnostics{margin-top:18px;border:1px solid #245067;border-radius:12px;padding:12px;background:#081629}
+.competition-diagnostics summary{cursor:pointer;color:#B8D3E0;font-weight:600;padding:6px}.competition-diagnostics .stat-row{margin-top:14px}
+.competition-diagnostics .events-panel{margin-top:14px}
+@media(max-width:1050px){.competition-workspace{grid-template-columns:1fr}.competition-right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.competition-summary{grid-template-columns:repeat(3,1fr)}.competition-live{grid-column:1/-1}}
+@media(max-width:650px){.competition-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.competition-count{padding:9px 7px;gap:4px;flex-wrap:wrap}.competition-count strong{font-size:21px}.competition-count span:not(.count-symbol){font-size:11px}.competition-right{display:flex}.topbar-right{display:none}main{padding:14px 10px}.zone-panel{padding:10px}.zone-id{font-size:13px}}
+
+
+/* Badge appearance copied from the live dashboard (AEGIS_Dashboard_v2_Fix1):
+   solid shape with dark outline + pulsing glow, gold-bordered name label.
+   Movement stays slow (1.65 s) so judges can follow each zone transition. */
+.tracker{width:42px;height:42px;border:3px solid #061521;z-index:4;
+  transition:left 1.65s ease-in-out,top 1.65s ease-in-out,opacity .25s}
+.tracker.visitor{clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0}
+.tracker.equipment{border-radius:6px}
+.tracker::after{display:none}
+.live-tracker-label{position:absolute;z-index:5;pointer-events:none;transform:translate(-50%,-100%);
+  font:700 18px 'JetBrains Mono',monospace;color:#fff;background:#0A1B30F5;border:2px solid #E9C36B;
+  border-radius:6px;padding:3px 9px;white-space:nowrap;
+  transition:left 1.65s ease-in-out,top 1.65s ease-in-out,opacity .25s}
+.live-tracker-label[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.tracker,.live-tracker-label{transition:none}}
+
+/* Configurable simulated access policies */
+.access-config{background:#0A1B30;border:1px solid #39718A;border-radius:12px;margin:0 0 14px;padding:15px}
+.access-config summary{cursor:pointer;color:#E9C36B;font-weight:700;font-size:15px}
+.access-config .config-body{padding-top:15px}
+.access-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-width:680px;margin:12px 0}
+.access-zone{background:#102943;border:2px solid #35647D;border-radius:9px;padding:10px;color:#EAF8FF;cursor:pointer;min-height:75px;font:inherit;text-align:center}
+.access-zone strong{display:block;font-size:15px;margin-bottom:7px}
+.access-zone span{font-size:12px}
+.access-zone[data-level="green"]{border-color:#3FE0C5}.access-zone[data-level="yellow"]{border-color:#F0BD58}.access-zone[data-level="red"]{border-color:#F0654D}
+.access-zone:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.access-config select{background:#102943;color:#fff;border:1px solid #39718A;border-radius:8px;padding:10px;font:inherit}
+.config-note{color:#B7D0DD;font-size:12px;line-height:1.5}
+
+/* Multi-view competition simulator */
+.app-view[hidden]{display:none!important}
+.sidebar nav .nav-item{width:100%;text-align:left;font:inherit;cursor:pointer;border:0;border-radius:8px;display:block;padding:12px 10px;background:transparent;color:var(--muted);margin:3px 0}
+.sidebar nav .nav-item:hover{background:var(--panel-2);color:var(--text)}
+.sidebar nav .nav-item.active{background:#183a51;color:#e9c36b;font-weight:700}
+.view-heading{margin:6px 0 22px}.view-heading h2{font-size:25px;margin:0 0 8px}.view-heading p{color:#a9c5d3;margin:0}
+.view-card{padding:22px;background:#10243a;border:1px solid #31516a;border-radius:13px;margin-bottom:18px}.view-card h3{margin:0 0 14px}
+.badge-directory{display:flex;gap:12px;flex-wrap:wrap}.badge-directory button{background:#173650;border:1px solid #4c7287;color:#fff;border-radius:9px;padding:14px 20px;cursor:pointer;text-align:left;font-size:15px}.badge-directory small{display:block;color:#a9c5d3;margin-top:5px}
+#view-badges .access-config{margin-bottom:20px}.matrix-scroll{overflow-x:auto}.permission-matrix{width:100%;border-collapse:collapse;min-width:560px}.permission-matrix th,.permission-matrix td{padding:12px;border-bottom:1px solid #34516b;text-align:left}.permission-matrix button{cursor:pointer;color:white;background:#173650;border:1px solid #52758a;padding:7px 11px;border-radius:6px}.matrix-green{color:#3fe0c5}.matrix-yellow{color:#f0b94d}.matrix-red{color:#f0654d}.event-entry{padding:13px 0;border-bottom:1px solid #34516b}.report-stat{display:inline-block;margin:8px 16px 8px 0;padding:15px;background:#173650;border-radius:9px;min-width:140px}.report-stat strong{display:block;font-size:27px;color:#e9c36b}
+
+/* MacBook-first presentation layout: keep the complete monitoring workspace
+   side-by-side at laptop widths, without relying on browser zoom. */
+@media (min-width:901px) and (max-width:1600px){
+  .sidebar{width:166px;padding:14px 8px}
+  .brand{padding:0 4px 14px;gap:7px}
+  .brand-name{font-size:21px}
+  .sidebar nav .nav-item{padding:9px 8px;font-size:12px;margin:1px 0}
+  main{padding:12px 14px 18px;max-width:none}
+  .topbar{margin-bottom:10px}
+  .topbar h1{font-size:21px}
+  .competition-heading{font-size:15px}
+  #demoControls{padding:9px!important;gap:6px!important;margin-bottom:9px!important}
+  #demoControls .cal-button{padding:7px 9px;font-size:11px}
+  #demoControls>div:first-child{min-width:155px!important}
+  #autoDemoStatus{min-width:55px!important}
+  .competition-summary{gap:7px;margin-bottom:9px;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(135px,1.1fr)}
+  .competition-count,.competition-live{padding:8px 9px;gap:7px;min-width:0}
+  .competition-count strong{font-size:23px}
+  .competition-workspace{grid-template-columns:minmax(0,1.8fr) minmax(225px,.9fr);gap:9px}
+  .zone-panel{padding:10px;gap:8px}
+  .zone-panel-head{padding-right:52px}
+  .zone-panel-title{font-size:16px}
+  .legend{gap:8px;margin-top:5px}
+  .grid-wrap{width:min(100%, calc(100vh - 320px));margin:0 auto}
+  .competition-right{display:flex;flex-direction:column;gap:9px}
+  .competition-panel{padding:10px}
+  .competition-panel-title{font-size:15px;margin-bottom:6px}
+  .competition-status-row{padding:7px 0}
+  .competition-activity-row{padding:5px 0}
+  .competition-diagnostics{margin-top:9px}
+}
+@media (min-width:901px) and (max-width:1100px){
+  .sidebar{width:148px}
+  .competition-workspace{grid-template-columns:minmax(0,1.65fr) minmax(205px,.85fr)}
+  .competition-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .competition-live{grid-column:1/-1;padding:6px}
+  .grid-wrap{width:min(100%, calc(100vh - 355px))}
+  .competition-count span:not(.count-symbol){font-size:12px}
+}
+/* Only stack on genuinely narrow screens, rather than ordinary MacBooks. */
+@media (min-width:901px) and (max-width:1050px){
+  .competition-workspace{grid-template-columns:minmax(0,1.65fr) minmax(205px,.85fr)}
+  .competition-right{display:flex;flex-direction:column}
+}
+@media (max-width:900px){
+  .competition-workspace{grid-template-columns:1fr}
+  .competition-right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid-wrap{max-width:600px;margin:auto}
+}
+
+/* Put explanatory text beside the headings to reclaim vertical space. */
+.competition-title-line,.competition-map-title-line{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:15px;row-gap:2px}
+.competition-title-line h1{margin:0;white-space:nowrap}
+.competition-title-line .topbar-sub{margin:0;font-size:11px;white-space:nowrap;color:#A3BDCB}
+.competition-map-title-line .zone-panel-title{white-space:nowrap}
+.competition-map-title-line .zone-panel-sub{margin:0;font-size:11px;white-space:nowrap}
+@media (max-width:1100px){
+ .competition-title-line,.competition-map-title-line{column-gap:9px}
+ .competition-title-line .topbar-sub,.competition-map-title-line .zone-panel-sub{font-size:10px}
+}
+
+/* Alert slot: space is always reserved so the map never jumps when an alert appears. */
+#alertSlot{position:relative;margin-bottom:14px}
+#alertIdle{position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 20px;
+  border:1px solid #245067;border-radius:12px;background:#0A1B30;color:#9EBCCC;font-size:14px;font-weight:600}
+#alertIdle::before{content:"";width:9px;height:9px;border-radius:50%;background:#53E5BA;box-shadow:0 0 8px #53E5BA}
+#demoAlert{position:relative;z-index:1;margin:0!important;min-height:60px;display:flex!important;align-items:center}
+#demoAlert[hidden]{display:none!important}
+#alertSlot{min-height:60px}
+
+/* 16:9 booth layout (1920x1080 TV, or anything wider than a laptop):
+   everything important fits on one screen without scrolling. */
+@media (min-width:1601px){
+  main{padding:14px 26px 14px;max-width:none}
+  .topbar{margin-bottom:12px}
+  #demoControls{padding:11px 15px!important;margin-bottom:12px!important}
+  #alertSlot{margin-bottom:12px}
+  .competition-summary{margin-bottom:12px}
+  .competition-workspace{grid-template-columns:minmax(0,1.75fr) minmax(340px,.85fr)}
+  .grid-wrap{width:min(100%, calc(100vh - 455px));margin:0 auto}
+  .competition-diagnostics{display:none}
+}
+/* Laptop widths: same idea, slightly tighter. */
+@media (min-width:901px) and (max-width:1600px){
+  #alertSlot{margin-bottom:9px;min-height:46px}
+  #demoAlert{min-height:46px;padding:10px 16px!important;font-size:15px!important}
+  #alertIdle{font-size:12.5px}
+  .grid-wrap{width:min(100%, calc(100vh - 385px))}
+  .competition-diagnostics{display:none}
+}
+@media (min-width:901px) and (max-width:1100px){
+  .grid-wrap{width:min(100%, calc(100vh - 420px))}
+}
+/* Keep the room caption clear of the DOOR marker on the bottom wall. */
+.room-caption{margin-top:6px}
+/* Short screens (720p TVs, small laptops): tighten the right-hand panels. */
+@media (min-width:901px) and (max-height:820px){
+  .topbar{margin-bottom:6px}.topbar h1{font-size:19px}
+  #demoControls{padding:7px 10px!important;margin-bottom:7px!important}
+  #alertSlot{margin-bottom:7px;min-height:40px}#demoAlert{min-height:40px;padding:7px 14px!important;font-size:14px!important}
+  .competition-summary{margin-bottom:7px}.competition-count,.competition-live{padding:5px 9px}
+  .competition-count strong{font-size:20px}
+  .competition-right{gap:7px}.competition-panel{padding:8px 10px}
+  .competition-panel-title{font-size:14px;margin-bottom:4px}
+  .competition-status-row{padding:4px 0}.competition-activity{gap:2px}.competition-activity-row{padding:3px 0}
+  .competition-panel .details-empty{padding:6px 4px}
+  .grid-wrap{width:min(100%, calc(100vh - 372px))}
+}
+
+</style>
+</head>
+<body>
+<!-- PAGE LAYOUT: The status banner, navigation, statistics, zone map, and events.
+     These elements are updated by JavaScript when the Pi sends new data. -->
+
+<div class="conn-banner" id="connBanner" style="background:#33234e;color:#e4cbff;border-color:#6e5192">SCENARIO SIMULATOR · OFFLINE · SYNTHETIC DATA (NOT LIVE TRACKING)</div>
+
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <div class="brand-mark">⬡</div>
+    <div>
+      <div class="brand-name">AEGIS</div>
+      <div class="brand-sub">Advanced Encryption &amp; Geofencing Intelligence System</div>
+    </div>
+  </div>
+  <nav aria-label="Simulator sections">
+    <button class="nav-item active" data-view="dashboard" type="button">▦ &nbsp; Dashboard</button>
+    <button class="nav-item" data-view="badges" type="button">◉ &nbsp; Badge Management</button>
+    <button class="nav-item" data-view="zones" type="button">▦ &nbsp; Zone Management</button>
+    <button class="nav-item" data-view="alerts" type="button">♧ &nbsp; Alerts</button>
+    <button class="nav-item" data-view="reports" type="button">▥ &nbsp; Reports</button>
+    <button class="nav-item" data-view="settings" type="button">⚙ &nbsp; Settings</button>
+  </nav>
+  <div class="sidebar-foot">
+    <div class="widget-tabs" id="widgetTabs"></div>
+    <div class="sys-pill"><span class="dot off" id="linkDot"></span> <span id="linkLabel">Connecting…</span></div>
+  </div>
+</aside>
+
+<main>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+      <div>
+        <div class="competition-title-line"><h1>AEGIS <span class="competition-heading">Monitoring Dashboard</span></h1><span class="topbar-sub" id="subline">Offline interactive demonstration · no BLE or hub connection</span></div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </div>
+      <div class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="badge" id="alertBadge" style="display:none"></span>
+      </div>
+      <div class="profile">
+        <div class="avatar">TG</div>
+        <span>Profile</span>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="view-dashboard" class="app-view">
+  <section class="card" id="calibrationPanel" style="margin-bottom:20px;display:none;border-color:var(--warn)">
+    <div class="zone-panel-title">Room calibration required</div>
+    <p class="zone-panel-sub" style="margin:8px 0 14px">Every time the hub starts, choose a saved room or measure a new one. Badge positions remain unavailable until you choose.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="cal-button" id="useSavedBtn">Use saved calibration</button>
+      <button class="cal-button" id="newRoomBtn">Calibrate new room</button>
+    </div>
+    <form id="calibrationForm" style="display:none">
+      <p class="zone-panel-sub" style="margin-bottom:12px">Measure the rectangular room in metres. Origin (0,0) is the top-left corner; x increases right, y increases down. Enter each receiver's actual measured position.</p>
+      <div class="cal-fields">
+        <label>Room width (m)<input required type="number" name="w" min="0.1" max="1000" step="any"></label>
+        <label>Room height (m)<input required type="number" name="h" min="0.1" max="1000" step="any"></label>
+        <label>NODE_1 x (m)<input required type="number" name="n1x" min="0" step="any"></label>
+        <label>NODE_1 y (m)<input required type="number" name="n1y" min="0" step="any"></label>
+        <label>NODE_2 x (m)<input required type="number" name="n2x" min="0" step="any"></label>
+        <label>NODE_2 y (m)<input required type="number" name="n2y" min="0" step="any"></label>
+        <label>NODE_3 x (m)<input required type="number" name="n3x" min="0" step="any"></label>
+        <label>NODE_3 y (m)<input required type="number" name="n3y" min="0" step="any"></label>
+        <label>NODE_4 x (m)<input required type="number" name="n4x" min="0" step="any"></label>
+        <label>NODE_4 y (m)<input required type="number" name="n4y" min="0" step="any"></label>
+      </div>
+      <button class="cal-button" type="submit">Save measurements and generate grid</button>
+    </form>
+    <div id="calibrationMessage" role="status" style="margin-top:10px;color:var(--warn)"></div>
+  </section>
+
+  <section id="demoControls" style="background:#102943;border:1px solid #42718a;border-radius:12px;padding:15px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+ <div style="flex:1;min-width:190px"><strong style="color:#E9C36B">AEGIS SCENARIO SIMULATOR</strong><div style="font-size:11px;color:#B7D0DD;margin-top:4px">Illustrative events, not live sensor measurements</div></div>
+ <button class="cal-button" type="button" id="autoDemoBtn" onclick="toggleAutoDemo()" style="border-color:#E9C36B;color:#E9C36B;font-weight:700">▶ Auto Demo</button>
+ <label style="font-size:12px;color:#B7D0DD;display:flex;gap:5px;align-items:center"><input type="checkbox" id="loopDemo"> Loop</label>
+ <span id="autoDemoStatus" role="status" style="font-size:12px;color:#E9C36B;min-width:120px">Ready</span>
+ <button class="cal-button" type="button" onclick="playScenario('visitor')">▶ Visitor intrusion</button>
+ <button class="cal-button" type="button" onclick="playScenario('equipment')">▶ Equipment exit</button>
+ <button class="cal-button" type="button" onclick="playScenario('staff')">▶ Authorized staff</button>
+ <button class="cal-button" type="button" onclick="playScenario('all')" style="border-color:#E9C36B;color:#E9C36B;font-weight:700">▶ All Badges Live</button>
+ <button class="cal-button" type="button" id="soundToggle" onclick="toggleDemoSound()" aria-pressed="true">🔊 Alarm on</button>
+ <button class="cal-button" type="button" onclick="resetScenario()">↺ Reset</button>
+ </section>
+
+ <div id="alertSlot"><div id="alertIdle">No active alerts · simulated monitoring</div><div id="demoAlert" role="status" hidden style="background:#391b22;border:2px solid #F0654D;color:#fff;border-radius:12px;padding:14px 22px;font-size:19px;font-weight:700"></div></div>
+ <section class="competition-summary" aria-label="Simulated badge counts">
+    <div class="competition-count staff"><span class="count-symbol">●</span><span>Staff</span><strong id="compStaff">–</strong></div>
+    <div class="competition-count visitor"><span class="count-symbol">▲</span><span>Visitor</span><strong id="compVisitor">–</strong></div>
+    <div class="competition-count equipment"><span class="count-symbol">■</span><span>Equipment</span><strong id="compEquipment">–</strong></div>
+    <div class="competition-live" id="competitionLive">● &nbsp; Connecting to live monitoring</div>
+  </section>
+  <div class="competition-workspace">
+  <section class="zone-panel widget" id="zonePanelWidget">
+    <div class="widget-controls">
+      <button class="widget-btn" type="button" title="Refresh" aria-label="Refresh" data-refresh="zonePanel">↻</button>
+      <button class="widget-btn" type="button" title="Minimise" aria-label="Minimise" data-minimise="zonePanel">−</button>
+    </div>
+    <div class="zone-panel-head">
+      <div>
+        <div class="competition-map-title-line"><div class="zone-panel-title">Monitored Area <span class="map-nine">(9 Zones)</span></div><span class="zone-panel-sub">Scenario playback · simulated badge movements</span></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--accent);border-radius:50%"></i> Staff</span>
+        <span><i style="background:var(--accent);clip-path:polygon(50% 0,100% 100%,0 100%)"></i> Visitor</span>
+        <span><i style="background:var(--accent);border-radius:1px"></i> Equipment</span>
+        <span><i style="background:var(--warn)"></i> Warning <i style="background:var(--crit)"></i> Critical</span>
+      </div>
+    </div>
+
+    <div class="grid-wrap">
+      <div class="grid3x3" id="grid"></div>
+      <svg class="metric-layer" id="metricLayer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <svg class="range-layer" id="rangeLayer" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+      <div class="track-layer" id="trackLayer"></div>
+      <div id="nodeLayer"></div>
+      <div class="door-mark" id="doorMark" style="display:none">DOOR</div>
+    </div>
+    <div class="room-caption" id="roomCaption">Waiting for the hub's first update…</div>
+
+
+  </section>
+
+  <section class="competition-right">
+    <div class="competition-panel live-events">
+      <div class="competition-panel-title">◷ &nbsp; Recent Activity</div>
+      <div id="recentActivity" class="competition-activity"><div class="details-empty">Waiting for live badge data…</div></div>
+    </div>
+    <div class="competition-panel">
+      <div class="competition-panel-title">◉ &nbsp; System Status</div>
+      <div class="competition-status-row"><span>ESP32 Nodes</span><strong id="compNodes">Waiting…</strong></div>
+      <div class="competition-status-row"><span>Raspberry Pi</span><strong id="compHub">Connecting…</strong></div>
+      <div class="competition-status-row"><span>BLE Tags</span><strong id="compTags">Waiting…</strong></div>
+      <div class="competition-status-row"><span>Monitoring</span><strong id="compMonitoring">Waiting…</strong></div>
+    </div>
+    <div class="competition-panel">
+      <div class="competition-panel-title">◎ &nbsp; Selected Zone</div>
+    <div class="details" id="details">
+      <div class="details-head">
+        <div class="details-title">Zone Details</div>
+      </div>
+      <div class="details-empty">Select a zone to view tags currently tracked in that cell.</div>
+    </div>
+    </div>
+  </section>
+  </div>
+
+
+
+  <details class="competition-diagnostics"><summary>Engineering diagnostics · RSSI, alerts and event log</summary>
+  <section class="stat-row widget" id="statRowWidget">
+    <div class="widget-controls">
+      <button class="widget-btn" type="button" title="Refresh" aria-label="Refresh" data-refresh="statRow">↻</button>
+      <button class="widget-btn" type="button" title="Minimise" aria-label="Minimise" data-minimise="statRow">−</button>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Tags In Room</span></div>
+      <div class="stat-main"><span class="stat-num" id="statTags">–</span><span class="stat-of" id="statTagsOf">/– registered</span></div>
+      <div class="card-foot"><span id="gateLbl">Presence gate</span><span id="liveTag">Live</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="card-title">Alerts</span></div>
+      <div class="alert-nums">
+        <span class="alert-num" style="color:var(--crit)" id="statExits">–</span>
+        <span class="alert-num" style="color:var(--warn)" id="statUnauth">–</span>
+      </div>
+      <div class="tag-row">
+        <span class="tag crit">Exits 24h</span>
+        <span class="tag warn">Unauthorized</span>
+      </div>
+      <div class="card-foot"><span id="lastEvent">No events yet</span><span></span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="card-title">System Status</span></div>
+      <div class="status-ring"><div class="core" id="statusCore"></div></div>
+      <div class="status-label" id="statusLabel">–</div>
+      <div class="card-foot"><span id="statNodes">–/– nodes reporting</span><span></span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="card-title">Strongest Link</span></div>
+      <div class="stat-main"><span class="stat-num" id="statRssi">–</span><span class="stat-of">dBm avg</span></div>
+      <div class="card-foot"><span>Median of best node per tag</span><span></span></div>
+    </div>
+  </section>
+
+  <section class="events-panel widget" id="eventsPanelWidget">
+    <div class="widget-controls">
+      <button class="widget-btn" type="button" title="Refresh" aria-label="Refresh" data-refresh="eventsPanel">↻</button>
+      <button class="widget-btn" type="button" title="Minimise" aria-label="Minimise" data-minimise="eventsPanel">−</button>
+    </div>
+    <div class="zone-panel-title">Recent events</div>
+    <div class="zone-panel-sub">Exit and entry commits from the hysteresis engine</div>
+    <div class="events-list" id="events">
+      <div class="details-empty">No events yet.</div>
+    </div>
+  </section>
+  </details>
+
+  </div>
+  <section id="view-badges" class="app-view" hidden>
+    <div class="view-heading"><h2>Badge Management</h2><p>Configure permissions without writing code · Simulation only</p></div>
+    <div class="view-card"><h3>Registered badges</h3><div class="badge-directory"><button type="button" onclick="chooseBadge('staff')">● Staff <small>AEGIS_TAG_1</small></button><button type="button" onclick="chooseBadge('visitor')">▲ Visitor <small>AEGIS_TAG_2</small></button><button type="button" onclick="chooseBadge('equipment')">■ Equipment <small>AEGIS_TAG_3</small></button></div></div>
+ <details class="access-config" id="accessConfig" open>
+  <summary>⚙ Configure Badge Access · No Coding Required</summary>
+  <div class="config-body">
+   <p class="config-note">SIMULATION ONLY · These settings affect this offline demonstration, not the real Raspberry Pi security rules.</p>
+   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0">
+    <label for="accessBadge">Select badge:</label>
+    <select id="accessBadge" onchange="renderAccessGrid()"><option value="staff">● Staff</option><option value="visitor">▲ Visitor</option><option value="equipment">■ Equipment</option></select>
+    <span class="config-note">Click each zone to cycle: Authorized → Warning → Restricted</span>
+   </div>
+   <div class="access-grid" id="accessGrid"></div>
+   <div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center">
+    <button class="cal-button" type="button" onclick="saveAccessConfig()">Save Configuration</button>
+    <button class="cal-button" type="button" onclick="resetAccessBadge()">Reset Selected Badge</button>
+    <button class="cal-button" type="button" onclick="resetAccessAll()">Reset All Defaults</button>
+    <span class="config-note" id="accessSaveStatus" role="status">Default permissions loaded</span>
+   </div>
+   <p class="config-note" style="margin-top:12px">Changes apply to the next scenario. Try changing Visitor Zone 2 to Authorized, save, then replay Visitor Intrusion to see the difference.</p>
+  </div>
+ </details>
+    <button class="cal-button" onclick="switchView('dashboard')">← Return to Tracking Dashboard</button>
+  </section>
+  <section id="view-zones" class="app-view" hidden>
+    <div class="view-heading"><h2>Zone Management</h2><p>Permission matrix for all nine zones · Simulation only</p></div>
+    <div class="view-card"><p class="config-note">Select any permission to edit that badge's access settings.</p><div id="zoneMatrix" class="matrix-scroll"></div></div>
+  </section>
+  <section id="view-alerts" class="app-view" hidden>
+    <div class="view-heading"><h2>Security Alerts</h2><p>Simulated alert history from this demonstration</p></div>
+    <div class="view-card"><div id="alertHistory"></div></div>
+  </section>
+  <section id="view-reports" class="app-view" hidden>
+    <div class="view-heading"><h2>Activity Reports</h2><p>Illustrative summary based on events generated in this session</p></div>
+    <div class="view-card" id="reportSummary"></div>
+  </section>
+  <section id="view-settings" class="app-view" hidden>
+    <div class="view-heading"><h2>Simulator Settings</h2><p>Local presentation controls · No hardware connection</p></div>
+    <div class="view-card"><h3>Audio alarm</h3><p class="config-note">Control the audible critical alert during simulated badge movements.</p><button class="cal-button" id="settingsSound" type="button" onclick="toggleDemoSound();renderAppView()">Toggle alarm</button></div>
+    <div class="view-card"><h3>Presentation</h3><p class="config-note">Reset the current scenario or restore original badge permissions.</p><button class="cal-button" onclick="resetScenario();switchView('dashboard')">Reset Scenario</button> <button class="cal-button" onclick="resetAccessAll();renderAppView()">Restore Default Permissions</button></div>
+  </section>
+
+</main>
+
+<script>
+/*
+ * AEGIS DASHBOARD — SIMPLE GUIDE
+ * ------------------------------
+ * 1. The Raspberry Pi receives BLE readings from the ESP32 nodes.
+ * 2. The Pi hub sends its processed tracking data over WebSocket (port 8765).
+ * 3. This page reads those messages and updates the cards and zone map.
+ * 4. Demo Mode uses FAKE data and is always clearly labeled.
+ *
+ * This page does not send commands to the badges or ESP32 nodes.
+ * Discord notifications are configured separately in the Pi hub.
+ * Keep the Pi hub running while testing the live dashboard.
+ */
+/* ================================================================
+   CONNECTION TARGET (live hub only)
+   ================================================================ */
+function getParam(name, fallback){
+  return new URLSearchParams(location.search).get(name) || fallback;
+}
+// The dashboard normally connects to the computer serving this page.
+// If opening a local copy on your laptop, add ?host=PI_IP&port=8765 to the URL.
+// Example for our current setup (check the Pi's IP if it changes):
+//   aegis_dashboard.html?host=10.27.128.21&port=8765
+const HUB_HOST = getParam('host', location.hostname || 'localhost');
+const HUB_PORT = getParam('port', '8765');
+const WS_URL = `ws://${HUB_HOST}:${HUB_PORT}/`;
+
+let STATE = null;        // latest verified live hub message only
+let activeZone = null;
+let focusTag = null;
+
+const $ = id => document.getElementById(id);
+const grid = $('grid'), details = $('details'), eventsEl = $('events');
+const trackLayer = $('trackLayer');
+const nodeLayer = $('nodeLayer'), rangeLayer = $('rangeLayer');
+const markers = new Map();
+// Hold badge color until the position transition completes.
+const visualBadgeStates = new Map();
+const visualBadgeTimers = new Map();
+// Occupancy stays in the departure zone until the marker finishes moving.
+const occupancyZones = new Map();
+const occupancyTimers = new Map();
+function clearOccupancyTimers(){occupancyTimers.forEach(clearTimeout);occupancyTimers.clear();occupancyZones.clear();}
+function clearVisualBadgeTimers(){visualBadgeTimers.forEach(clearTimeout);visualBadgeTimers.clear();visualBadgeStates.clear();clearOccupancyTimers();}
+const trails = new Map();
+const DOT = {green:'#3FE0C5', yellow:'#F0B94D', red:'#F0654D', unknown:'#66748C'};
+// Dashboard display policy only. The Pi remains responsible for security decisions.
+const ACCESS_DEFAULTS={
+ staff:Array(9).fill('green'),
+ visitor:['red','red','red','green','green','green','green','green','green'],
+ equipment:['green','green','green','yellow','yellow','yellow','yellow','red','yellow']
+};
+const ACCESS_KEY='aegis.competition.access.v1';
+function cloneDefaults(){return JSON.parse(JSON.stringify(ACCESS_DEFAULTS));}
+function loadAccess(){
+ try{
+  const stored=JSON.parse(localStorage.getItem(ACCESS_KEY)||'null');
+  if(stored && ['staff','visitor','equipment'].every(t=>Array.isArray(stored[t]) && stored[t].length===9 && stored[t].every(v=>['green','yellow','red'].includes(v))))return stored;
+ }catch(e){}
+ return cloneDefaults();
+}
+let accessPermissions=loadAccess();
+function getThreatLevel(type, zone){
+ const m=/^z([1-9])$/i.exec(String(zone??''));
+ return m && accessPermissions[type] ? accessPermissions[type][Number(m[1])-1] : 'unknown';
+}
+const ACCESS_LABELS={green:'Authorized',yellow:'Warning',red:'Restricted'};
+function renderAccessGrid(){
+ const type=document.getElementById('accessBadge')?.value||'visitor';
+ const el=document.getElementById('accessGrid');if(!el)return;
+ el.innerHTML=accessPermissions[type].map((level,i)=>`<button class="access-zone" type="button" data-level="${level}" onclick="cycleAccessZone(${i})"><strong>ZONE ${i+1}</strong><span>${ACCESS_LABELS[level]}</span></button>`).join('');
+}
+function cycleAccessZone(i){
+ const type=$('accessBadge').value;
+ accessPermissions[type][i]={green:'yellow',yellow:'red',red:'green'}[accessPermissions[type][i]];
+ $('accessSaveStatus').textContent='Unsaved changes · Save before replay';renderAccessGrid();
+}
+function saveAccessConfig(){
+ try{localStorage.setItem(ACCESS_KEY,JSON.stringify(accessPermissions));$('accessSaveStatus').textContent='Saved on this browser · Ready to replay';}
+ catch(e){$('accessSaveStatus').textContent='Active for this session (browser storage unavailable)';}
+ resetScenario();
+}
+function resetAccessBadge(){
+ const type=$('accessBadge').value;accessPermissions[type]=[...ACCESS_DEFAULTS[type]];
+ $('accessSaveStatus').textContent='Defaults restored for '+type+' · Save to keep';renderAccessGrid();
+}
+function resetAccessAll(){
+ accessPermissions=cloneDefaults();
+ try{localStorage.removeItem(ACCESS_KEY);}catch(e){}
+ $('accessSaveStatus').textContent='All defaults restored';renderAccessGrid();resetScenario();
+}
+
+function threatColor(type, zone){ return DOT[getThreatLevel(type, zone)]; }
+// Use the registered BLE ID as the authoritative display identity when available.
+const BADGE_TYPES = {AEGIS_TAG_1:'staff', AEGIS_TAG_2:'visitor', AEGIS_TAG_3:'equipment'};
+function badgeType(b){ return BADGE_TYPES[b.name] || (['staff','visitor','equipment'].includes(b.type) ? b.type : 'unknown'); }
+// Presentation labels only: the hub continues using original BLE identifiers.
+const BADGE_LABELS = {AEGIS_TAG_1:'Staff', AEGIS_TAG_2:'Visitor', AEGIS_TAG_3:'Equipment'};
+function badgeLabel(id){ return BADGE_LABELS[id] || id; }
+function safeText(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ================================================================
+   PANEL VISIBILITY — refresh / minimise / restore
+   Each of the three main panels can be minimised. A minimised panel is
+   hidden with CSS only; its DOM stays put and the render functions keep
+   writing to it, so bringing it back is instant and never shows stale
+   data. The choice is remembered in localStorage so a reload during a
+   demo doesn't undo the layout you set up.
+   ================================================================ */
+const WIDGETS = {
+  statRow:     {el:'statRowWidget',     label:'Stats'},
+  zonePanel:   {el:'zonePanelWidget',   label:'Zone Grid'},
+  eventsPanel: {el:'eventsPanelWidget', label:'Recent Events'},
+};
+const WIDGET_KEY = 'aegis.panels.v1';
+
+// true = on screen. Anything unknown or unparseable falls back to visible,
+// so a corrupt key can never leave the operator with a blank dashboard.
+let widgetShown = {statRow:true, zonePanel:true, eventsPanel:true};
+
+function loadWidgetState(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(WIDGET_KEY) || '{}');
+    Object.keys(widgetShown).forEach(k=>{
+      if(typeof saved[k] === 'boolean') widgetShown[k] = saved[k];
+    });
+  }catch(e){ /* private mode / disabled storage — defaults stand */ }
+}
+
+function saveWidgetState(){
+  try{ localStorage.setItem(WIDGET_KEY, JSON.stringify(widgetShown)); }
+  catch(e){ /* not worth breaking the dashboard over */ }
+}
+
+function renderWidgets(){
+  Object.entries(WIDGETS).forEach(([key,w])=>{
+    const el = $(w.el);
+    if(el) el.classList.toggle('hidden', !widgetShown[key]);
+  });
+  const tabs = $('widgetTabs');
+  tabs.innerHTML = Object.entries(WIDGETS)
+    .filter(([key])=>!widgetShown[key])
+    .map(([key,w])=>`<button class="widget-tab" type="button" data-restore="${key}">${w.label}</button>`)
+    .join('');
+}
+
+function setWidget(key, shown){
+  if(!(key in widgetShown)) return;
+  widgetShown[key] = shown;
+  saveWidgetState();
+  renderWidgets();
+}
+
+// One delegated listener for every control, so panels re-rendered at any
+// time never lose their buttons and nothing has to be re-bound.
+document.addEventListener('click', ev=>{
+  const btn = ev.target.closest('[data-minimise],[data-restore],[data-refresh]');
+  if(!btn) return;
+  if(btn.dataset.minimise) setWidget(btn.dataset.minimise, false);
+  else if(btn.dataset.restore) setWidget(btn.dataset.restore, true);
+  else if(btn.dataset.refresh && STATE) renderAll();
+});
+
+loadWidgetState();
+renderWidgets();
+
+// ---- mobile drawer toggle ----
+const sidebarEl = $('sidebar'), backdropEl = $('sidebarBackdrop');
+function openSidebar(open){
+  sidebarEl.classList.toggle('open', open);
+  backdropEl.classList.toggle('show', open);
+}
+$('menuBtn').addEventListener('click', ()=>openSidebar(true));
+backdropEl.addEventListener('click', ()=>openSidebar(false));
+
+/* ================================================================
+   RENDER FUNCTIONS — live hub data only.
+   ================================================================ */
+function renderGrid(){
+  if(!STATE) return;
+  // Use the badge's visually occupied zone, not the next animation target.
+  // This prevents the destination cell from counting a badge before arrival.
+  const visualZones={};
+  for(let i=1;i<=9;i++)visualZones['z'+i]=[];
+  STATE.tags.forEach(t=>{
+    const zone=occupancyZones.get(t.name)||t.zone;
+    if(visualZones[zone])visualZones[zone].push(t);
+  });
+  grid.innerHTML = '';
+  Object.entries(STATE.zones).forEach(([id,z])=>{
+    const occupants=visualZones[id]||[];
+    const el = document.createElement('div');
+    el.className = 'zone' + (occupants.length===0 ? ' empty':'') + (id===activeZone ? ' active-zone':'');
+    el.innerHTML = `
+      ${occupants.some(t=>getThreatLevel(badgeType(t),id)==='red') ? '<div class="zone-alert-ring"></div>' : ''}
+      <div class="zone-id">${id.toUpperCase()}</div>
+      <div class="zone-occupancy">
+        <span class="zone-count">${occupants.length}</span>
+        <span class="zone-count-label">tracked</span>
+      </div>
+      <div class="zone-badges">
+        ${occupants.map(t=>`<span class="badge-chip ${badgeType(t)}" style="background:${threatColor(badgeType(t),id)}" title="${safeText(badgeLabel(t.name))}: ${getThreatLevel(badgeType(t),id)}"></span>`).join('')}
+      </div>`;
+    el.addEventListener('click', ()=>{ activeZone = id; renderGrid(); renderDetails(); });
+    grid.appendChild(el);
+  });
+}
+
+function renderDetails(){
+  if(!activeZone || !STATE){
+    details.innerHTML = `
+      <div class="details-head"><div class="details-title">Zone Details</div></div>
+      <div class="details-empty">Select a zone to view tags currently tracked in that cell.</div>`;
+    return;
+  }
+  const z = STATE.zones[activeZone];
+  if(!z){ activeZone=null; renderDetails(); return; }
+  const arrived = STATE.tags.filter(t=>(occupancyZones.get(t.name)||t.zone)===activeZone);
+  z.badges = arrived.map(t=>({name:t.name,type:t.type,rssi:t.rssi}));
+  details.innerHTML = `
+    <div class="details-head">
+      <div class="details-title">Zone Details</div>
+      <span class="details-zone-tag">${activeZone.toUpperCase()}</span>
+    </div>
+    ${z.badges.length===0
+      ? '<div class="details-empty">No tags currently classified in this zone.</div>'
+      : z.badges.map(b=>`
+        <div class="badge-row">
+          <div class="badge-row-left">
+            <span class="badge-dot ${badgeType(b)}" style="background:${threatColor(badgeType(b),activeZone)}"></span>
+            <div>
+              <div class="badge-name">${safeText(badgeLabel(b.name))}</div>
+              <div class="badge-type">${badgeType(b)} · ${getThreatLevel(badgeType(b),activeZone).toUpperCase()}</div>
+            </div>
+          </div>
+          <div class="badge-rssi">${b.rssi ?? '–'} dBm<small>median RSSI</small></div>
+        </div>`).join('')
+    }`;
+}
+
+function renderStats(){
+  const s = STATE;
+  $('statTags').textContent = s.active;
+  $('statTagsOf').textContent = `/${s.registered} registered`;
+  $('statExits').textContent = s.exits_24h;
+  $('statUnauth').textContent = s.unauthorized;
+  $('statNodes').textContent = `${s.nodes_up}/${s.nodes_total} nodes reporting`;
+  $('statRssi').textContent = s.avg_rssi ?? '–';
+  // The gate value comes from the hub, so this label can never drift out of
+  // sync with aegis_hub.py the way a hardcoded number would.
+  if(typeof s.presence_gate === 'number')
+    $('gateLbl').textContent = `Presence gate ${s.presence_gate} dBm · exit −${s.exit_drop_db} dB`;
+  const ok = s.nodes_total > 0 && s.nodes_up === s.nodes_total;
+  $('statusLabel').textContent = ok ? 'Operational' : 'Degraded';
+  $('statusLabel').style.color = ok ? 'var(--accent)' : 'var(--warn)';
+  $('alertBadge').style.display = (s.exits_24h > 0 || s.unauthorized > 0) ? '' : 'none';
+  $('lastEvent').textContent = s.events && s.events.length
+    ? `Last: ${badgeLabel(s.events[0].name)} ${s.events[0].event} · ${fmtTime(s.events[0].ts)}`
+    : 'No events yet';
+}
+
+// Same plain-language wording as the live dashboard.
+function eventWord(e){
+  const z=String(e.zone||'').toUpperCase();
+  if(e.event === 'security') return `${String(e.level||'').toUpperCase()} alert in ${z}`;
+  if(e.event === 'exit') return `left the area from ${z}`;
+  return `entered ${z}`;
+}
+function fmtTime(ts){
+  return new Date(ts*1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function renderEvents(){
+  const ev = STATE.events || [];
+  eventsEl.innerHTML = ev.length === 0
+    ? '<div class="details-empty">No events yet.</div>'
+    : ev.map(e=>`
+      <div class="event-row">
+        <span><span class="event-kind ${e.event}">${e.event.toUpperCase()}</span>
+        ${safeText(badgeLabel(e.name))} <span style="color:var(--muted)">(${safeText(e.type)})</span>
+        ${e.event==='exit' ? 'left from' : 'entered'} ${e.zone.toUpperCase()}</span>
+        <span class="event-time">${fmtTime(e.ts)}</span>
+      </div>`).join('');
+}
+
+// Presentation position: keep the visual marker within the hub-confirmed zone.
+// The hub's raw trilateration coordinates are retained in STATE for diagnostics.
+function displayPosition(t){
+  if(!Number.isFinite(t.x) || !Number.isFinite(t.y)) return null;
+  const match = /^z([1-9])$/i.exec(String(t.zone ?? ''));
+  if(!match) return null;
+  const index = Number(match[1]) - 1;
+  const col = index % 3, row = Math.floor(index / 3);
+  // Small inset keeps a marker visibly inside the cell at its boundaries.
+  const inset = 0.018;
+  const minX = col / 3 + inset, maxX = (col + 1) / 3 - inset;
+  const minY = row / 3 + inset, maxY = (row + 1) / 3 - inset;
+  return {
+    x: Math.min(maxX, Math.max(minX, t.x)),
+    y: Math.min(maxY, Math.max(minY, t.y)),
+    constrained: t.x < minX || t.x > maxX || t.y < minY || t.y > maxY
+  };
+}
+
+function labelId(name){ return 'live-label-'+String(name).replace(/[^a-zA-Z0-9_-]/g,''); }
+function badgeLabelEl(name){
+  let l=document.getElementById(labelId(name));
+  if(!l){ l=document.createElement('div'); l.className='live-tracker-label'; l.id=labelId(name); trackLayer.appendChild(l); }
+  return l;
+}
+function renderTrackers(){
+  const tags = STATE.tags || [];
+  const seen = new Set();
+  tags.forEach(t=>{
+    seen.add(t.name);
+    let el = markers.get(t.name);
+    if(!el){
+      el = document.createElement('div');
+      el.className = 'tracker gone';
+      el.dataset.name = badgeLabel(t.name);
+      el.addEventListener('click', ()=>{
+        focusTag = (focusTag === t.name) ? null : t.name;
+        markers.forEach((m,n)=>m.classList.toggle('focus', n===focusTag));
+        renderRings();
+      });
+      trackLayer.appendChild(el);
+      markers.set(t.name, el);
+    }
+    const nextColor = threatColor(badgeType(t), t.zone);
+    const prior = visualBadgeStates.get(t.name);
+    if(!prior){
+      visualBadgeStates.set(t.name,{zone:t.zone,color:nextColor});
+    }else if(prior.zone!==t.zone){
+      if(visualBadgeTimers.has(t.name))clearTimeout(visualBadgeTimers.get(t.name));
+      // The location moves for 1.65 seconds. Change security color on arrival.
+      const destination=t.zone;
+      visualBadgeTimers.set(t.name,setTimeout(()=>{
+        visualBadgeTimers.delete(t.name);
+        const current=STATE?.tags?.find(tag=>tag.name===t.name);
+        if(!current || current.zone!==destination)return;
+        const newColor=threatColor(badgeType(current),destination);
+        visualBadgeStates.set(t.name,{zone:destination,color:newColor});
+        const marker=markers.get(t.name);
+        if(marker){marker.style.background=newColor;marker.style.setProperty('--badge-color',newColor);marker.style.setProperty('--glow',newColor);}
+        renderRings();
+      },1750));
+      // Record the destination to avoid rescheduling during intermediate renders.
+      visualBadgeStates.set(t.name,{zone:t.zone,color:prior.color});
+    }
+    const color=visualBadgeStates.get(t.name).color;
+    el.classList.remove('staff','equipment','visitor','unknown');
+    el.classList.add(badgeType(t));
+    el.dataset.name = badgeLabel(t.name);
+    el.style.background = color;
+    el.style.setProperty('--badge-color', color);
+    el.style.setProperty('--glow', color);
+    if(t.zone === 'outside'){
+      el.classList.add('gone');
+    } else if(STATE.calibration?.calibrated === true && displayPosition(t)){
+      const p = displayPosition(t);
+      el.style.left = (p.x*100)+'%';
+      el.style.top  = (p.y*100)+'%';
+      el.title = `${badgeLabel(t.name)}: ${String(t.zone).toUpperCase()} (${getThreatLevel(badgeType(t), t.zone)}). Simulated position.`;
+      const label=badgeLabelEl(t.name);
+      label.textContent=badgeLabel(t.name);label.style.left=(p.x*100)+'%';label.style.top='calc('+(p.y*100)+'% - 24px)';label.hidden=false;
+      pushTrail(t.name, p.x, p.y);
+      requestAnimationFrame(()=>el.classList.remove('gone'));
+    } else {
+      el.classList.add('gone');
+    }
+    if(t.zone === 'outside'){ const l=document.getElementById(labelId(t.name)); if(l) l.hidden=true; }
+  });
+  markers.forEach((el,name)=>{ if(!seen.has(name)){ el.remove(); markers.delete(name); const l=document.getElementById(labelId(name)); if(l) l.remove(); } });
+}
+
+/* ------------------------------------------------------------------
+   METRIC GRID — makes distance readable off the map
+   Draws one faint line per metre of real room, so you can count squares
+   instead of guessing. Two things keep it honest:
+     1. the map is forced into the room's true proportions, so one metre
+        is the same size across as it is down. An 8 x 6 m room drawn as a
+        square would stretch every horizontal measurement by 33%;
+     2. the spacing comes from room.w / room.h sent by the hub, so it
+        always matches whatever you measured into aegis_hub.py's CONFIG.
+   Every 5th line is drawn darker so long distances are quick to count.
+   ------------------------------------------------------------------ */
+function metricStep(room){
+  const span = Math.max(room.w, room.h);       // keep line count readable
+  return span <= 12 ? 1 : span <= 30 ? 2 : 5;  // metres per small square
+}
+
+function renderMetricGrid(){
+  const layer = $('metricLayer');
+  const room = STATE && STATE.room;
+  if(STATE?.calibration?.calibrated !== true || !room || !room.w || !room.h){
+    layer.innerHTML = '';
+    $('grid').style.aspectRatio = '1 / 1';
+    return;
+  }
+
+  $('grid').style.aspectRatio = `${room.w} / ${room.h}`;
+
+  const step = metricStep(room), major = step * 5;
+  const isMajor = v => Math.abs(v % major) < 1e-6;
+  const line = (x1,y1,x2,y2,op) =>
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" ` +
+    `stroke-opacity="${op}" stroke-width="0.6" vector-effect="non-scaling-stroke"/>`;
+
+  let svg = '';
+  for(let x = step; x < room.w - 1e-6; x += step)
+    svg += line(x/room.w*100, 0, x/room.w*100, 100, isMajor(x) ? 0.32 : 0.13);
+  for(let y = step; y < room.h - 1e-6; y += step)
+    svg += line(0, y/room.h*100, 100, y/room.h*100, isMajor(y) ? 0.32 : 0.13);
+  layer.innerHTML = svg;
+}
+
+function renderRoom(){
+  const room = STATE.room;
+  const calibrated = STATE.calibration?.calibrated === true &&
+    Number.isFinite(room?.w) && room.w > 0 &&
+    Number.isFinite(room?.h) && room.h > 0;
+  nodeLayer.innerHTML = '';
+  $('doorMark').style.display = 'none';
+  renderMetricGrid();
+  if(!calibrated){
+    $('roomCaption').textContent = 'Simulation layout · positions are illustrative, not measured.';
+    return;
+  }
+  // Positions must be provided by the calibrated hub, normalized to [0, 1].
+  Object.entries(STATE.nodes || {}).forEach(([id,n])=>{
+    if(!Number.isFinite(n.x) || !Number.isFinite(n.y)) return;
+    if(n.x < 0 || n.x > 1 || n.y < 0 || n.y > 1) return;
+    const chip = document.createElement('div');
+    chip.className = 'node-chip' + (n.up ? '' : ' down');
+    chip.style.left = (n.x*100)+'%';
+    chip.style.top = (n.y*100)+'%';
+    const dot = document.createElement('span'); dot.className = 'nd';
+    chip.appendChild(dot);
+    chip.appendChild(document.createTextNode('N'+id));
+    nodeLayer.appendChild(chip);
+  });
+  $('roomCaption').textContent =
+    `Simulated ${room.w.toFixed(0)} × ${room.h.toFixed(0)} m layout · grid ${metricStep(room)} m per line · positions illustrative, not measured`;
+  if(Array.isArray(room.door) && room.door.length===2 &&
+     room.door.every(v=>Number.isFinite(v) && v>=0 && v<=1)){
+    const d = $('doorMark');
+    d.style.display = '';
+    d.style.left = (room.door[0]*100)+'%';
+    d.style.top = (room.door[1]*100)+'%';
+  }
+}
+
+function renderRings(){
+  rangeLayer.innerHTML = '';
+  if(STATE.calibration?.calibrated !== true || !STATE.room) return;
+  const {w,h} = STATE.room;
+  let svg = '';
+  (STATE.tags||[]).forEach(t=>{
+    if(t.zone==='outside' || !displayPosition(t)) return;
+    const p = displayPosition(t);
+    const color = visualBadgeStates.get(t.name)?.color || threatColor(badgeType(t), t.zone);
+    const tr = trails.get(t.name) || [];
+    tr.forEach((p,i)=>{
+      svg += `<circle cx="${p[0]*100}" cy="${p[1]*100}" r="0.8"
+        fill="${color}" fill-opacity="${0.05 + 0.25*(i/tr.length)}"/>`;
+    });
+    if(typeof t.err === 'number' && !p.constrained){
+      svg += `<ellipse cx="${p.x*100}" cy="${p.y*100}"
+        rx="${t.err/w*100}" ry="${t.err/h*100}"
+        fill="${color}" fill-opacity="0.07"
+        stroke="${color}" stroke-opacity="0.2" stroke-width="0.4"
+        vector-effect="non-scaling-stroke"/>`;
+    }
+  });
+  if(focusTag){
+    const t = (STATE.tags||[]).find(t=>t.name===focusTag);
+    if(t && t.zone!=='outside' && t.dists){
+      const color = threatColor(badgeType(t), t.zone);
+      Object.entries(t.dists).forEach(([id,d])=>{
+        const node = STATE.nodes && STATE.nodes[id];
+        if(!node || !Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
+        const [cx,cy] = [node.x*100, node.y*100];
+        svg += `<ellipse cx="${cx}" cy="${cy}" rx="${d/w*100}" ry="${d/h*100}"
+          fill="none" stroke="${color}" stroke-opacity="0.35"
+          stroke-width="0.6" vector-effect="non-scaling-stroke"/>`;
+        const p = displayPosition(t);
+        if(p){
+          svg += `<line x1="${cx}" y1="${cy}" x2="${p.x*100}" y2="${p.y*100}"
+            stroke="${color}" stroke-opacity="0.18" stroke-width="0.4"
+            stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>`;
+        }
+      });
+    }
+  }
+  rangeLayer.innerHTML = svg;
+}
+
+function pushTrail(name, x, y){
+  const tr = trails.get(name) || [];
+  const last = tr[tr.length-1];
+  if(!last || Math.hypot(last[0]-x, last[1]-y) > 0.01){
+    tr.push([x,y]);
+    if(tr.length > 12) tr.shift();
+    trails.set(name, tr);
+  }
+}
+
+// Update every visible part of the dashboard after receiving new data.
+// Keep all these functions together so the map and summary cards stay in sync.
+
+// Competition overview reads the same live STATE as the existing dashboard.
+function renderCompetitionOverview(){
+  if(!STATE) return;
+  const active=(STATE.tags||[]).filter(t=>t.zone && t.zone!=='outside');
+  const count=type=>active.filter(t=>t.type===type || ({AEGIS_TAG_1:'staff',AEGIS_TAG_2:'visitor',AEGIS_TAG_3:'equipment'}[t.name]===type)).length;
+  $('compStaff').textContent=count('staff');
+  $('compVisitor').textContent=count('visitor');
+  $('compEquipment').textContent=count('equipment');
+  const healthy=STATE.nodes_total>0 && STATE.nodes_up===STATE.nodes_total;
+  $('compNodes').textContent=`${STATE.nodes_up}/${STATE.nodes_total} online`;
+  $('compNodes').style.color=healthy?'#53E5BA':'#F0BD58';
+  $('compHub').textContent='Simulated';
+  $('compTags').textContent=`${active.length} active`;
+  $('compMonitoring').textContent='Demo mode';
+  $('competitionLive').textContent='◆ SIMULATION ACTIVE';
+  const rows=(STATE.events||[]).slice(0,4);
+  $('recentActivity').innerHTML=rows.length?rows.map(e=>{
+    const type=({AEGIS_TAG_1:'staff',AEGIS_TAG_2:'visitor',AEGIS_TAG_3:'equipment'}[e.name]||e.type||'unknown');
+    const icon = e.event==='security' ? `style="background:${DOT[e.level]||DOT.unknown}"` : '';
+    return `<div class="competition-activity-row"><span class="competition-activity-icon ${safeText(type)}" ${icon}></span><span>${safeText(badgeLabel(e.name))} ${safeText(eventWord(e))}</span><small>${fmtTime(e.ts)}</small></div>`;
+  }).join(''):'<div class="details-empty">No simulated entry, exit or security events yet.</div>';
+}
+
+function renderAll(){
+  renderCompetitionOverview();
+  renderGrid();
+  renderDetails();
+  renderStats();
+  renderEvents();
+  renderRoom();
+  renderTrackers();
+  renderRings();
+}
+
+function resetToWaiting(){
+  STATE = null; activeZone = null;
+  grid.innerHTML = '';
+  details.innerHTML = `<div class="details-head"><div class="details-title">Zone Details</div></div>
+    <div class="details-empty">Select a zone to view tags currently tracked in that cell.</div>`;
+  eventsEl.innerHTML = '<div class="details-empty">No events yet.</div>';
+  $('statTags').textContent='–'; $('statTagsOf').textContent='/– registered';
+  $('statExits').textContent='–'; $('statUnauth').textContent='–';
+  $('statNodes').textContent='–/– nodes reporting'; $('statRssi').textContent='–';
+  ['compStaff','compVisitor','compEquipment'].forEach(id=>$(id).textContent='–');
+  $('compHub').textContent='Disconnected'; $('compMonitoring').textContent='Offline';
+  $('competitionLive').textContent='●  Waiting for live hub';
+  $('recentActivity').innerHTML='<div class="details-empty">Waiting for live data…</div>';
+  $('statusLabel').textContent='–'; $('statusLabel').style.color='var(--muted)';
+  $('roomCaption').textContent = "Waiting for the hub's first update…";
+  nodeLayer.innerHTML=''; rangeLayer.innerHTML=''; $('metricLayer').innerHTML='';
+  $('doorMark').style.display='none';
+  $('grid').style.aspectRatio='1 / 1';
+  $('alertBadge').style.display='none';
+  $('lastEvent').textContent='No events yet';
+  trails.clear();
+  markers.forEach(el=>el.remove()); markers.clear();
+}
+
+/* Standalone competition simulator. No WebSocket, network or hardware calls. */
+const DEMO_IDS = ['AEGIS_TAG_1','AEGIS_TAG_2','AEGIS_TAG_3'];
+const DEMO_TYPES = ['staff','visitor','equipment'];
+let demoTimers=[];
+let autoDemoRunning=false;
+let autoDemoTimers=[];
+function demoState(){
+ const zones={}; for(let i=1;i<=9;i++)zones['z'+i]={badges:[],alert:false};
+ // Receiver layout matches the hub's calibration rule: N1 NW, N2 NE, N3 SE, N4 SW.
+ const nodes={'1':{x:.02,y:.02,up:true},'2':{x:.98,y:.02,up:true},'3':{x:.98,y:.98,up:true},'4':{x:.02,y:.98,up:true}};
+ return {zones,nodes,room:{w:9,h:9,door:[.5,1]},calibration:{calibrated:true,status:'ready'},tags:[],events:[],active:0,registered:3,nodes_up:4,nodes_total:4,exits_24h:0,unauthorized:0,avg_rssi:null,presence_gate:-67,exit_drop_db:12};
+}
+function setBadge(id,zone){
+ const type=DEMO_TYPES[DEMO_IDS.indexOf(id)];
+ const previous=occupancyZones.get(id);
+ if(occupancyTimers.has(id)){clearTimeout(occupancyTimers.get(id));occupancyTimers.delete(id);}
+ if(!previous || previous===zone || zone==='outside'){
+  occupancyZones.set(id,zone);
+ }else{
+  // Match the 1.65 s marker animation, allowing a little margin.
+  const destination=zone;
+  occupancyTimers.set(id,setTimeout(()=>{
+   occupancyTimers.delete(id);
+   if(!STATE?.tags?.some(t=>t.name===id && t.zone===destination))return;
+   occupancyZones.set(id,destination);
+   renderGrid();
+   if(activeZone)renderDetails();
+  },1750));
+ }
+ STATE.tags=STATE.tags.filter(t=>t.name!==id);
+ if(zone!=='outside'){
+  const i=Number(zone.slice(1))-1;
+  const x=((i%3)+.5)/3, y=(Math.floor(i/3)+.5)/3;
+  STATE.tags.push({name:id,type,zone,x,y,rssi:-55});
+ }
+ STATE.zones=demoState().zones;
+ STATE.tags.forEach(t=>STATE.zones[t.zone].badges.push({name:t.name,type:t.type,rssi:t.rssi}));
+ STATE.tags.forEach(t=>{if(getThreatLevel(t.type,t.zone)==='red')STATE.zones[t.zone].alert=true;});
+ STATE.active=STATE.tags.length;
+ STATE.unauthorized=STATE.tags.filter(t=>getThreatLevel(t.type,t.zone)==='red').length;
+ renderAll();
+}
+function logDemo(id,zone,event,level){
+ STATE.events.unshift({name:id,type:DEMO_TYPES[DEMO_IDS.indexOf(id)],zone,event,level,ts:Date.now()/1000});
+ renderAll();
+}
+// Log a step once the marker has reached its zone (1.65 s move), the way the
+// hub reports confirmed zones. Warning/restricted zones produce a security event.
+function arrivalLog(id,zone,first){
+ const type=DEMO_TYPES[DEMO_IDS.indexOf(id)];
+ const write=()=>{
+  const tag=STATE.tags.find(t=>t.name===id);
+  if(!tag||tag.zone!==zone)return;
+  const level=getThreatLevel(type,zone);
+  if(first)logDemo(id,zone,'entry');
+  if(level==='red'||level==='yellow')logDemo(id,zone,'security',level);
+  else if(!first)logDemo(id,zone,'movement');
+  if(currentAppView!=='dashboard')renderAppView();
+ };
+ if(first)write();else demoTimers.push(setTimeout(write,1750));
+}
+function showDemoAlert(message,critical){
+ const el=$('demoAlert');el.hidden=false;el.style.borderColor=critical?'#F0654D':'#F0BD58';el.style.background=critical?'#391b22':'#332b17';el.textContent=message+' · SIMULATED EVENT';
+}
+// Short browser-generated alarm; no audio files, network, or hardware required.
+let demoSoundEnabled=true;
+let demoAudioContext=null;
+let demoAlarmNodes=[];
+function toggleDemoSound(){
+ demoSoundEnabled=!demoSoundEnabled;
+ $('soundToggle').textContent=demoSoundEnabled?'🔊 Alarm on':'🔇 Alarm off';
+ $('soundToggle').setAttribute('aria-pressed',String(demoSoundEnabled));
+ if(!demoSoundEnabled)stopDemoAlarm();
+}
+function prepareDemoAudio(){
+ if(!demoSoundEnabled)return;
+ try{
+  if(!demoAudioContext)demoAudioContext=new (window.AudioContext||window.webkitAudioContext)();
+  if(demoAudioContext.state==='suspended')demoAudioContext.resume().catch(()=>{});
+ }catch(e){console.warn('Audio unavailable',e);}
+}
+function stopDemoAlarm(){
+ demoAlarmNodes.forEach(n=>{try{n.stop()}catch(e){}});
+ demoAlarmNodes=[];
+}
+function playDemoAlarm(){
+ if(!demoSoundEnabled)return;
+ prepareDemoAudio();
+ if(!demoAudioContext||demoAudioContext.state!=='running')return;
+ stopDemoAlarm();
+ const ctx=demoAudioContext;
+ const start=ctx.currentTime+0.025;
+ // Distinct alternating two-tone security alarm: 3 seconds, six pairs.
+ // Moderate gain for a booth monitor; no downloaded sound or internet needed.
+ const toneLength=0.24, gap=0.025, pairs=6;
+ for(let i=0;i<pairs*2;i++){
+  const t=start+i*(toneLength+gap);
+  const osc=ctx.createOscillator(),gain=ctx.createGain();
+  osc.type='square';
+  osc.frequency.setValueAtTime(i%2===0?740:990,t);
+  gain.gain.setValueAtTime(0,t);
+  gain.gain.linearRampToValueAtTime(0.045,t+0.012);
+  gain.gain.setValueAtTime(0.045,t+toneLength-0.025);
+  gain.gain.linearRampToValueAtTime(0,t+toneLength);
+  osc.connect(gain);gain.connect(ctx.destination);
+  osc.start(t);osc.stop(t+toneLength+0.005);
+  demoAlarmNodes.push(osc);
+ }
+}
+
+function stopAutoDemo(){
+ autoDemoRunning=false;
+ autoDemoTimers.forEach(clearTimeout);autoDemoTimers=[];
+ $('autoDemoBtn').textContent='▶ Auto Demo';
+ $('autoDemoStatus').textContent='Ready';
+}
+function resetScenario(keepAuto=false){
+ if(!keepAuto)stopAutoDemo();
+ stopDemoAlarm();
+ clearVisualBadgeTimers();
+ demoTimers.forEach(clearTimeout);demoTimers=[];STATE=demoState();activeZone=null;focusTag=null;
+ $('demoAlert').hidden=true; trails.clear();markers.forEach(m=>m.remove());markers.clear();trackLayer.querySelectorAll('.live-tracker-label').forEach(l=>l.remove());
+ $('calibrationPanel').style.display='none';renderAll();
+ $('compHub').textContent='Simulated';$('compMonitoring').textContent='Demo mode';
+ $('linkLabel').textContent='Offline simulation';$('subline').textContent='Competition simulator · synthetic data only';
+ 
+}
+const DEMO_STEP_MS=2450; // Deliberate pace so judges can follow each zone transition.
+const DEMO_HOLD_MS=3600; // Time to read the result before the next scenario.
+const DEMO_SCENARIOS={
+ staff:{id:DEMO_IDS[0],path:['z1','z2','z3','z6','z9','z8'],message:'ACCESS AUTHORIZED · STAFF BADGE'},
+ visitor:{id:DEMO_IDS[1],path:['z9','z8','z7','z4','z5','z2'],message:'CRITICAL · VISITOR ENTERED RESTRICTED ZONE 2'},
+ equipment:{id:DEMO_IDS[2],path:['z1','z2','z3','z6','z5','z8'],message:'CRITICAL · EQUIPMENT AT EXIT ZONE 8'}
+};
+// The simultaneous showcase has independent pacing for each badge.
+// Security events are staggered so judges can identify each cause.
+function playAllBadges(fromAuto=false){
+ resetScenario(fromAuto);
+ prepareDemoAudio();
+ const routes=[
+  // Staff remains active throughout, but follows a distinct route.
+  {id:DEMO_IDS[0],type:'staff',steps:[['z4',0],['z5',3300],['z6',6900],['z9',10800],['z8',14800],['z7',19000],['z4',23700],['z1',28300]]},
+  // Visitor enters restricted zone 2 first.
+  {id:DEMO_IDS[1],type:'visitor',steps:[['z9',450],['z8',3000],['z7',5600],['z4',8400],['z5',11200],['z2',14500]]},
+  // Equipment passes through authorized and warning zones, then reaches the exit later.
+  {id:DEMO_IDS[2],type:'equipment',steps:[['z1',900],['z2',4600],['z3',8600],['z6',13100],['z5',18000],['z8',23100]]}
+ ];
+ const violations=[];
+ routes.forEach(route=>{
+  route.steps.forEach(([zone,at],i)=>demoTimers.push(setTimeout(()=>{
+   setBadge(route.id,zone);
+   arrivalLog(route.id,zone,i===0);
+   const level=getThreatLevel(route.type,zone);
+   if(route.type==='equipment' && level==='yellow'){
+    demoTimers.push(setTimeout(()=>{
+     const tag=STATE.tags.find(t=>t.name===route.id);
+     if(!tag || tag.zone!==zone || violations.length)return;
+     showDemoAlert('WARNING · EQUIPMENT OUTSIDE AUTHORIZED ZONES',false);
+    },1800));
+   }
+   if(level==='red'){
+    // Badge movement takes ~1.65s; delay the alarm until it visually arrives.
+    demoTimers.push(setTimeout(()=>{
+     const tag=STATE.tags.find(t=>t.name===route.id);
+     if(!tag || tag.zone!==zone)return;
+     const msg=route.type==='visitor'
+       ? 'CRITICAL · VISITOR ENTERED RESTRICTED ZONE '+zone.slice(1)
+       : 'CRITICAL · EQUIPMENT AT EXIT ZONE '+zone.slice(1);
+     violations.push(msg);
+     const alert=$('demoAlert');
+     alert.hidden=false;
+     alert.style.borderColor='#F0654D';
+     alert.style.background='#391b22';
+     // Preserve both alerts at the end, rather than replacing the first one.
+     alert.textContent=violations.map(m=>m+' · SIMULATED EVENT').join('  |  ');
+     if(route.type==='equipment')STATE.exits_24h=1;
+     playDemoAlarm();
+     renderAll();
+    },1800));
+   }
+  },at)));
+ });
+}
+function playScenario(kind,fromAuto=false){
+ if(kind==='all'){playAllBadges(fromAuto);return;}
+ resetScenario(fromAuto);
+ prepareDemoAudio();
+ const sc=DEMO_SCENARIOS[kind];
+ if(!sc)return;
+ sc.path.forEach((zone,i)=>demoTimers.push(setTimeout(()=>{
+  setBadge(sc.id,zone);arrivalLog(sc.id,zone,i===0);
+  if(i===sc.path.length-1){
+   // Let the marker finish its 1.65 s transition into the restricted zone
+   // before presenting the critical alert or sounding the siren.
+   demoTimers.push(setTimeout(()=>{
+    const tag=STATE.tags.find(t=>t.name===sc.id);
+    if(!tag || tag.zone!==zone)return;
+    const threat=getThreatLevel(tag.type,tag.zone);
+    const critical=threat==='red';
+    // Routine authorized movement is recorded in Recent Activity, not bannered.
+    if(critical)showDemoAlert(sc.message,true);
+    else if(threat==='yellow')showDemoAlert('WARNING · '+tag.type.toUpperCase()+' IN ZONE '+zone.slice(1),false);
+    if(critical)playDemoAlarm();
+    if(kind==='equipment' && critical)STATE.exits_24h=1;
+    renderAll();
+   },1800));
+  }
+ },i*DEMO_STEP_MS)));
+}
+// A guided presentation: normal operation first, then two security violations.
+// All timings are deterministic and independent of network or sensor hardware.
+function toggleAutoDemo(){
+ if(autoDemoRunning){resetScenario();return;}
+ autoDemoRunning=true;
+ $('autoDemoBtn').textContent='■ Stop Auto Demo';
+ const runSequence=()=>{
+  if(!autoDemoRunning)return;
+  autoDemoTimers=[];
+  const sequence=[
+   {kind:'staff',name:'1/4 · Authorized staff',duration:DEMO_SCENARIOS.staff.path.length*DEMO_STEP_MS+DEMO_HOLD_MS},
+   {kind:'visitor',name:'2/4 · Visitor intrusion',duration:DEMO_SCENARIOS.visitor.path.length*DEMO_STEP_MS+DEMO_HOLD_MS},
+   {kind:'equipment',name:'3/4 · Equipment exit',duration:DEMO_SCENARIOS.equipment.path.length*DEMO_STEP_MS+DEMO_HOLD_MS},
+   {kind:'all',name:'4/4 · All badges moving',duration:34000}
+  ];
+  let offset=0;
+  for(const item of sequence){
+   autoDemoTimers.push(setTimeout(()=>{
+    if(!autoDemoRunning)return;
+    $('autoDemoStatus').textContent=item.name;
+    playScenario(item.kind,true);
+   },offset));
+   offset+=item.duration;
+  }
+  autoDemoTimers.push(setTimeout(()=>{
+   if(!autoDemoRunning)return;
+   if($('loopDemo').checked){
+    $('autoDemoStatus').textContent='Restarting presentation…';
+    autoDemoTimers.push(setTimeout(runSequence,1200));
+   }else{
+    stopAutoDemo();
+    $('autoDemoStatus').textContent='Presentation complete';
+   }
+  },offset));
+ };
+ prepareDemoAudio(); // Called on the actual button click for Safari audio permission.
+ runSequence();
+}
+resetScenario();
+renderAccessGrid();
+
+// Standalone offline navigation: views share the same underlying simulator state.
+let currentAppView='dashboard';
+function switchView(view){
+ if(!['dashboard','badges','zones','alerts','reports','settings'].includes(view))return;
+ currentAppView=view;
+ document.querySelectorAll('.app-view').forEach(el=>{el.hidden=el.id!=='view-'+view;});
+ document.querySelectorAll('.sidebar nav [data-view]').forEach(el=>{el.classList.toggle('active',el.dataset.view===view);el.setAttribute('aria-current',el.dataset.view===view?'page':'false');});
+ const heading=document.querySelector('.topbar h1 .competition-heading');if(heading)heading.textContent=({dashboard:'Monitoring Dashboard',badges:'Badge Management',zones:'Zone Management',alerts:'Security Alerts',reports:'Activity Reports',settings:'Simulator Settings'})[view];
+ renderAppView();
+ if(typeof setSidebar==='function')setSidebar(false);
+}
+function chooseBadge(type){$('accessBadge').value=type;renderAccessGrid();$('accessConfig').open=true;switchView('badges');}
+function renderAppView(){
+ if(currentAppView==='zones'){
+  $('zoneMatrix').innerHTML='<table class="permission-matrix"><thead><tr><th>Zone</th><th>● Staff</th><th>▲ Visitor</th><th>■ Equipment</th></tr></thead><tbody>'+Array.from({length:9},(_,i)=>'<tr><th>Zone '+(i+1)+'</th>'+['staff','visitor','equipment'].map(type=>{const level=accessPermissions[type][i];return '<td><button class="matrix-'+level+'" onclick="chooseBadge(\''+type+'\')">'+ACCESS_LABELS[level]+' ↗</button></td>';}).join('')+'</tr>').join('')+'</tbody></table>';
+ }
+ if(currentAppView==='alerts'){
+  const ev=(STATE?.events||[]).filter(e=>e.event==='security'||e.event==='exit');
+  $('alertHistory').innerHTML=ev.length?ev.slice().reverse().map(e=>'<div class="event-entry"><strong>'+safeText(badgeLabel(e.name))+'</strong> · '+safeText(eventWord(e))+' <small>'+fmtTime(e.ts)+'</small></div>').join(''):'<p class="config-note">No matching security events in this simulation yet. Run Visitor Intrusion or Equipment Exit to generate activity.</p>';
+ }
+ if(currentAppView==='reports'){
+  const ev=STATE?.events||[];
+  $('reportSummary').innerHTML='<div class="report-stat"><strong>'+ev.length+'</strong>Movement events</div><div class="report-stat"><strong>'+new Set(ev.map(e=>e.name)).size+'</strong>Badges observed</div><div class="report-stat"><strong>'+ev.filter(e=>e.event==='security').length+'</strong>Security events</div><p class="config-note">Session-only synthetic data. Not a historical or measured performance report.</p>';
+ }
+ if(currentAppView==='settings')$('settingsSound').textContent=demoSoundEnabled?'🔊 Alarm enabled · Click to mute':'🔇 Alarm muted · Click to enable';
+}
+document.querySelectorAll('.sidebar nav [data-view]').forEach(el=>el.addEventListener('click',()=>switchView(el.dataset.view)));
+
+</script>
+</body>
+</html>
