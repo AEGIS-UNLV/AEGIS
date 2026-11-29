@@ -1,28 +1,28 @@
 
 <div align="center">
+  <img src="AEGIS%20logo.jpeg" alt="AEGIS Logo" width="220">
 
-<img src="AEGIS%20logo.jpeg" alt="AEGIS Logo" width="220">
+  <h1>AEGIS</h1>
 
-# AEGIS
+  <p><strong>Advanced Encryption &amp; Geofencing Intelligence System</strong></p>
 
-**Advanced Encryption & Geofencing Intelligence System**
+  <h3>Real-Time Location Tracking &amp; Intelligent Zone-Based Security</h3>
 
-### Real-Time Location Tracking & Intelligent Zone-Based Security
+  <p><em>Your Security. Your Rules. Our Technology.</em></p>
 
-*Your Security. Your Rules. Our Technology.*
+  <p>University of Nevada, Las Vegas<br>
+  Electrical &amp; Computer Engineering | Senior Design | Fall 2026</p>
 
-University of Nevada, Las Vegas  
-Electrical & Computer Engineering | Senior Design | Fall 2026
+  <hr>
 
----
-
-![BLE](https://img.shields.io/badge/Bluetooth-Low_Energy-0082FC)
-![ESP32](https://img.shields.io/badge/Hardware-ESP32-E7352C)
-![Raspberry Pi](https://img.shields.io/badge/Hub-Raspberry_Pi-A22846)
-![Python](https://img.shields.io/badge/Backend-Python-3776AB)
-![Status](https://img.shields.io/badge/Status-Working_Prototype-2E8B57)
-
+  <img src="https://img.shields.io/badge/Bluetooth-Low_Energy-0082FC" alt="BLE">
+  <img src="https://img.shields.io/badge/Hardware-ESP32-E7352C" alt="ESP32">
+  <img src="https://img.shields.io/badge/Hub-Raspberry_Pi-A22846" alt="Raspberry Pi">
+  <img src="https://img.shields.io/badge/Backend-Python-3776AB" alt="Python">
+  <img src="https://img.shields.io/badge/Status-Working_Prototype-2E8B57" alt="Status">
 </div>
+
+
 
 ## About AEGIS
 
