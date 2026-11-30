@@ -1,6 +1,6 @@
 
 <div align="center">
-  <img src="AEGIS%20logo.jpeg" alt="AEGIS Logo" width="220">
+  <img src="assets/AEGIS%20logo.jpeg" alt="AEGIS Logo" width="220">
 
   <h1>AEGIS</h1>
 
@@ -51,12 +51,11 @@ Our system is designed for small and midsized businesses with sensitive assets a
 
 <div align="center">
 
-<img src="aegis-simulator.jpg" alt="AEGIS Multi-Badge Dashboard Simulation" width="100%">
+<img src="assets/aegis-simulator.jpg" alt="AEGIS Multi-Badge Dashboard Simulation" width="100%">
 
 <p><em>Multi-badge simulation demonstrating authorized, warning and restricted-zone events simultaneously.</em></p>
 
 </div>
-
 
 ### Watch Our System Demonstration
 
@@ -66,17 +65,13 @@ Our system is designed for small and midsized businesses with sensitive assets a
 
 See multi-badge tracking, physical prototype testing, real-time security alerts and customizable badge management in action.
 
-
-
 ## Project Resources
 
 | Resource | Description |
 | --- | --- |
-| [Download Final Presentation (PDF)](AEGIS-Final-Presentation.pdf?raw=true) | System design, prototype testing and business model |
-| [Download Senior Design Poster (PDF)](AEGIS-Senior-Design-Poster.pdf?raw=true) | Comprehensive project overview |
+| [Download Final Presentation (PDF)](documents/AEGIS-Final-Presentation.pdf?raw=true) | System design, prototype testing and business model |
+| [Download Senior Design Poster (PDF)](documents/AEGIS-Senior-Design-Poster.pdf?raw=true) | Comprehensive project overview |
 | [System Demonstration](https://youtu.be/ucgoZpOnp2o) | Video demonstration of AEGIS capabilities |
-
-
 
 ## Key Features
 
@@ -93,16 +88,13 @@ See multi-badge tracking, physical prototype testing, real-time security alerts 
 
 ## How AEGIS Works
 
-
 <div align="center">
 
-<img src="aegis-system-architecture.jpg" alt="AEGIS System Architecture" width="100%">
+<img src="assets/aegis-system-architecture.jpg" alt="AEGIS System Architecture" width="100%">
 
 <p><em>AEGIS system architecture showing communication between BLE badges, ESP32 monitoring nodes, the Raspberry Pi hub, and the monitoring dashboard.</em></p>
 
 </div>
-
-
 
 1. **BLE Badges** transmit wireless identification signals.
 2. **ESP32 Monitoring Nodes** detect signals and measure received signal strength (RSSI).
@@ -132,27 +124,23 @@ Warning events provide early awareness, while restricted-zone events trigger cri
 
 Custom 3D-printed enclosures house the prototype hardware.
 
-
 <div align="center">
 
-<img src="aegis-prototype-hardware.jpg" alt="AEGIS Prototype Hardware and Custom 3D-Printed Enclosures" width="100%">
+<img src="assets/aegis-prototype-hardware.jpg" alt="AEGIS Prototype Hardware and Custom 3D-Printed Enclosures" width="100%">
 
 <p><em>Physical prototype components housed in custom 3D-printed enclosures.</em></p>
+
 </div>
-
-
 
 ## Prototype Testing & Results
 
 <div align="center">
 
-<img src="aegis-live-dashboard.jpg" alt="AEGIS Live Physical Prototype Dashboard" width="100%">
+<img src="assets/aegis-live-dashboard.jpg" alt="AEGIS Live Physical Prototype Dashboard" width="100%">
 
 <p><em>Live physical prototype testing with all four ESP32 monitoring nodes online, an active equipment badge, and recorded warning and critical security events.</em></p>
 
 </div>
-
-
 
 The physical prototype was tested using four distributed monitoring nodes and nine virtual security zones.
 
@@ -199,11 +187,10 @@ The system is designed to accommodate additional badges, monitoring nodes and se
 Department of Computer and Electrical Engineering  
 University of Nevada, Las Vegas
 
-
 <hr>
 
 <div align="center">
-  <img src="aegis-emblem.png" alt="AEGIS Emblem" width="200">
+  <img src="assets/aegis-emblem.png" alt="AEGIS Emblem" width="200">
   <p><strong>Your Security. Your Rules. Our Technology.</strong></p>
   <a href="https://www.linkedin.com/company/aegis-unlv/">
     <img src="https://img.shields.io/badge/Follow_AEGIS-LinkedIn-0A66C2?style=for-the-badge&amp;logo=linkedin&amp;logoColor=white" alt="Follow AEGIS on LinkedIn">
