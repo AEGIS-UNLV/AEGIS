@@ -196,7 +196,7 @@ The system is designed to accommodate additional badges, monitoring nodes and se
 
 **Senior Design Instructors:** Hassan Adam and Dr. Ming Zhu
 
-Department of Electrical and Computer Engineering  
+Department of Computer and Electrical Engineering  
 University of Nevada, Las Vegas
 
 
